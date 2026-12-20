@@ -1,5 +1,6 @@
 package com.stationery.store.inventory;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -8,6 +9,8 @@ import org.salespointframework.catalog.Product;
 import org.salespointframework.catalog.Product.ProductIdentifier;
 import org.salespointframework.inventory.UniqueInventory;
 import org.salespointframework.inventory.UniqueInventoryItem;
+import org.salespointframework.order.Order;
+import org.salespointframework.order.OrderLine;
 import org.salespointframework.quantity.Quantity;
 import org.salespointframework.time.BusinessTime;
 import org.springframework.data.util.Streamable;
@@ -160,6 +163,26 @@ public class InventoryService {
                         productId, requestedAmount, toWholeUnits(availableQuantity));
             }
         }
+    }
+
+    /**
+     * Verifies stock availability directly for a Salespoint {@link Order} before payment
+     * confirmation / completion (FR-09, FR-11). Aggregates quantities across multiple
+     * {@link OrderLine} entries referencing the same product and never mutates stock.
+     *
+     * <p>Actual deduction happens atomically via Salespoint's {@code InventoryOrderEventListener}
+     * when {@code OrderManagement.completeOrder(order)} succeeds.
+     */
+    public void verifyOrderStock(Order order) {
+        Objects.requireNonNull(order, "order must not be null");
+
+        Map<ProductIdentifier, Long> aggregated = new LinkedHashMap<>();
+        for (OrderLine line : order.getOrderLines()) {
+            long lineQuantity = toWholeUnits(line.getQuantity());
+            requirePositiveQuantity(lineQuantity);
+            aggregated.merge(line.getProductIdentifier(), lineQuantity, Long::sum);
+        }
+        verifyStockAvailability(aggregated);
     }
 
     private void requirePositiveQuantity(long amount) {
