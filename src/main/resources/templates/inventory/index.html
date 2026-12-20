@@ -198,7 +198,7 @@
         </div>
     </div>
 
-    <section class="card" th:if="${canImport}">
+    <section class="card" th:if="${canImportStock}">
         <h2>Nhập thêm hàng vào kho</h2>
         <form th:action="@{/inventory/import}" th:object="${importForm}" method="post">
             <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">

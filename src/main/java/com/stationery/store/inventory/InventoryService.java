@@ -35,15 +35,18 @@ public class InventoryService {
     private final UniqueInventory<UniqueInventoryItem> uniqueInventory;
     private final StockImportRecordRepository importRecordRepository;
     private final BusinessTime businessTime;
+    private final ProductStockLock productStockLock;
 
     public InventoryService(
             UniqueInventory<UniqueInventoryItem> uniqueInventory,
             StockImportRecordRepository importRecordRepository,
-            BusinessTime businessTime) {
+            BusinessTime businessTime,
+            ProductStockLock productStockLock) {
         this.uniqueInventory = Objects.requireNonNull(uniqueInventory, "uniqueInventory must not be null");
         this.importRecordRepository = Objects.requireNonNull(
                 importRecordRepository, "importRecordRepository must not be null");
         this.businessTime = Objects.requireNonNull(businessTime, "businessTime must not be null");
+        this.productStockLock = Objects.requireNonNull(productStockLock, "productStockLock must not be null");
     }
 
     /**
@@ -85,6 +88,8 @@ public class InventoryService {
     public StockImportRecord importStock(Product product, long amount, String importedBy, String note) {
         Objects.requireNonNull(product, "product must not be null");
         requirePositiveQuantity(amount);
+
+        productStockLock.lockProduct(product.getId());
 
         Quantity delta = product.createQuantity(amount);
         Optional<UniqueInventoryItem> existing = uniqueInventory.findByProduct(product);
@@ -166,14 +171,31 @@ public class InventoryService {
     }
 
     /**
-     * Verifies stock availability directly for a Salespoint {@link Order} before payment
-     * confirmation / completion (FR-09, FR-11). Aggregates quantities across multiple
+     * Verifies stock availability directly for a Salespoint {@link Order} in read-only mode
+     * (e.g., cart preview before checkout). Aggregates quantities across multiple
      * {@link OrderLine} entries referencing the same product and never mutates stock.
-     *
-     * <p>Actual deduction happens atomically via Salespoint's {@code InventoryOrderEventListener}
-     * when {@code OrderManagement.completeOrder(order)} succeeds.
      */
     public void verifyOrderStock(Order order) {
+        Map<ProductIdentifier, Long> aggregated = aggregateOrderQuantities(order);
+        verifyStockAvailability(aggregated);
+    }
+
+    /**
+     * Acquires deterministic {@code PESSIMISTIC_WRITE} locks on all products in {@code order}
+     * and then verifies stock availability within the active transaction (FR-09, FR-11).
+     *
+     * <p>Checkout services MUST invoke this method inside the same {@code @Transactional}
+     * boundary immediately before {@code OrderManagement.completeOrder(order)} so concurrent
+     * sales of the last remaining units are serialized until commit/rollback.
+     */
+    @Transactional
+    public void lockAndVerifyOrderStock(Order order) {
+        Map<ProductIdentifier, Long> aggregated = aggregateOrderQuantities(order);
+        productStockLock.lockProductsInOrder(aggregated.keySet());
+        verifyStockAvailability(aggregated);
+    }
+
+    private Map<ProductIdentifier, Long> aggregateOrderQuantities(Order order) {
         Objects.requireNonNull(order, "order must not be null");
 
         Map<ProductIdentifier, Long> aggregated = new LinkedHashMap<>();
@@ -182,7 +204,7 @@ public class InventoryService {
             requirePositiveQuantity(lineQuantity);
             aggregated.merge(line.getProductIdentifier(), lineQuantity, Long::sum);
         }
-        verifyStockAvailability(aggregated);
+        return aggregated;
     }
 
     private void requirePositiveQuantity(long amount) {

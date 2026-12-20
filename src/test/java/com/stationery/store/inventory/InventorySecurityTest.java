@@ -1,0 +1,131 @@
+package com.stationery.store.inventory;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.salespointframework.catalog.Catalog;
+import org.salespointframework.catalog.Product;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.data.util.Streamable;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.ui.ConcurrentModel;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
+
+/**
+ * Verifies real Spring Security {@code @PreAuthorize} enforcement on {@link InventoryController}
+ * (FR-02, NFR-03): managers may import stock, while staff may view inventory/history only.
+ */
+@SpringJUnitConfig(InventorySecurityTest.SecurityTestConfig.class)
+class InventorySecurityTest {
+
+    @Autowired
+    private InventoryController inventoryController;
+
+    @Autowired
+    private InventoryService inventoryService;
+
+    @Autowired
+    private Catalog<Product> catalog;
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void staffIsDeniedFromImportingStock() {
+        authenticateAs("staff1", "ROLE_STAFF");
+        StockImportForm form = new StockImportForm();
+        form.setProductId("prod-1");
+        form.setQuantity(10L);
+
+        assertThatThrownBy(() -> inventoryController.importStock(
+                        form,
+                        new BeanPropertyBindingResult(form, "importForm"),
+                        Optional.empty(),
+                        new RedirectAttributesModelMap()))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void managerIsAllowedToImportStock() {
+        authenticateAs("manager1", "ROLE_MANAGER");
+        StockImportForm form = new StockImportForm();
+        form.setProductId("prod-1");
+        form.setQuantity(10L);
+        when(catalog.findById(Product.ProductIdentifier.of("prod-1"))).thenReturn(Optional.empty());
+
+        String view = inventoryController.importStock(
+                form,
+                new BeanPropertyBindingResult(form, "importForm"),
+                Optional.empty(),
+                new RedirectAttributesModelMap());
+
+        assertThat(view).isEqualTo("redirect:/inventory");
+    }
+
+    @Test
+    void staffIsAllowedToViewInventoryAndHistory() {
+        authenticateAs("staff1", "ROLE_STAFF");
+        when(inventoryService.findAllItems()).thenReturn(Streamable.empty());
+        when(inventoryService.findOutOfStockItems()).thenReturn(Streamable.empty());
+        when(inventoryService.findImportHistory()).thenReturn(List.of());
+        when(catalog.findAll()).thenReturn(Streamable.empty());
+
+        assertThat(inventoryController.viewInventory(new ConcurrentModel(), Optional.empty()))
+                .isEqualTo("inventory/index");
+        assertThat(inventoryController.viewImportHistory(null, new ConcurrentModel()))
+                .isEqualTo("inventory/history");
+    }
+
+    @Test
+    void unauthenticatedUserIsDeniedFromInventoryViews() {
+        SecurityContextHolder.clearContext();
+
+        assertThatThrownBy(() -> inventoryController.viewInventory(new ConcurrentModel(), Optional.empty()))
+                .isInstanceOf(Exception.class);
+    }
+
+    private void authenticateAs(String username, String... authorities) {
+        var granted = java.util.Arrays.stream(authorities)
+                .map(SimpleGrantedAuthority::new)
+                .toList();
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(username, "N/A", granted));
+    }
+
+    @Configuration
+    @EnableMethodSecurity
+    static class SecurityTestConfig {
+
+        @Bean
+        InventoryService inventoryService() {
+            return mock(InventoryService.class);
+        }
+
+        @Bean
+        @SuppressWarnings("unchecked")
+        Catalog<Product> catalog() {
+            return mock(Catalog.class);
+        }
+
+        @Bean
+        InventoryController inventoryController(InventoryService inventoryService, Catalog<Product> catalog) {
+            return new InventoryController(inventoryService, catalog);
+        }
+    }
+}
