@@ -2,8 +2,8 @@ package com.stationery.store.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -12,21 +12,20 @@ import org.javamoney.moneta.Money;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.salespointframework.catalog.Catalog;
 import org.salespointframework.catalog.Product;
-import org.salespointframework.inventory.UniqueInventory;
 import org.salespointframework.inventory.UniqueInventoryItem;
 import org.salespointframework.quantity.Quantity;
+import org.springframework.context.annotation.Profile;
 import org.springframework.data.util.Streamable;
 
 @ExtendWith(MockitoExtension.class)
 class InventoryDataInitializerTest {
 
     @Mock
-    private UniqueInventory<UniqueInventoryItem> uniqueInventory;
+    private InventoryService inventoryService;
 
     @Mock
     private Catalog<Product> catalog;
@@ -37,25 +36,35 @@ class InventoryDataInitializerTest {
 
     @BeforeEach
     void setUp() {
-        initializer = new InventoryDataInitializer(uniqueInventory, catalog);
+        initializer = new InventoryDataInitializer(inventoryService, catalog);
         notebook = new Product("Vo 200 trang Thien Long", Money.of(15_000, "VND"));
         pen = new Product("But bi TL-027", Money.of(5_000, "VND"));
     }
 
     @Test
-    void initialize_seedsDefaultStockForUntrackedProductsOnly() {
+    void initializerIsRestrictedToDemoProfile() {
+        Profile profile = InventoryDataInitializer.class.getAnnotation(Profile.class);
+
+        assertThat(profile).isNotNull();
+        assertThat(profile.value()).containsExactly("demo");
+    }
+
+    @Test
+    void initialize_importsDefaultStockWithAuditHistoryForUntrackedProductsOnly() {
         UniqueInventoryItem existingPen = new UniqueInventoryItem(pen, Quantity.of(50));
         when(catalog.findAll()).thenReturn(Streamable.of(notebook, pen));
-        when(uniqueInventory.findByProduct(notebook)).thenReturn(Optional.empty());
-        when(uniqueInventory.findByProduct(pen)).thenReturn(Optional.of(existingPen));
+        when(inventoryService.findByProductId(notebook.getId())).thenReturn(Optional.empty());
+        when(inventoryService.findByProductId(pen.getId())).thenReturn(Optional.of(existingPen));
 
         initializer.initialize();
 
-        ArgumentCaptor<UniqueInventoryItem> captor = ArgumentCaptor.forClass(UniqueInventoryItem.class);
-        verify(uniqueInventory, times(1)).save(captor.capture());
-        assertThat(captor.getValue().getProduct()).isEqualTo(notebook);
-        assertThat(captor.getValue().getQuantity())
-                .isEqualTo(Quantity.of(InventoryDataInitializer.DEFAULT_INITIAL_STOCK));
+        verify(inventoryService).importStock(
+                notebook,
+                InventoryDataInitializer.DEFAULT_INITIAL_STOCK,
+                InventoryDataInitializer.DEMO_ACTOR,
+                InventoryDataInitializer.DEMO_NOTE);
+        verify(inventoryService, never()).importStock(
+                org.mockito.ArgumentMatchers.eq(pen), anyLong(), any(), any());
     }
 
     @Test
@@ -64,6 +73,6 @@ class InventoryDataInitializerTest {
 
         initializer.initialize();
 
-        verify(uniqueInventory, never()).save(any());
+        verify(inventoryService, never()).importStock(any(), anyLong(), any(), any());
     }
 }
