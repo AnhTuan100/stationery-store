@@ -105,6 +105,9 @@
     <div class="header">
         <h1>Lịch sử nhập hàng</h1>
         <a class="btn" th:href="@{/inventory}">← Quay lại tồn kho</a>
+        <form th:action="@{/logout}" method="post">
+            <button class="btn" type="submit">Đăng xuất</button>
+        </form>
     </div>
 
     <section class="card">

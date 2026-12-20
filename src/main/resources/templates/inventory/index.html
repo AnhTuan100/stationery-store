@@ -178,6 +178,9 @@
         <h1>Quản lý tồn kho &amp; Nhập hàng</h1>
         <div class="nav-links">
             <a class="btn" th:href="@{/inventory/history}">Lịch sử nhập hàng</a>
+            <form th:action="@{/logout}" method="post">
+                <button class="btn" type="submit">Đăng xuất</button>
+            </form>
         </div>
     </div>
 
