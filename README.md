@@ -2,7 +2,7 @@
 
 Đồ án quản lý cửa hàng văn phòng phẩm bằng Java 25, Spring Boot 4.1.1 và Salespoint 11.0.0. Giao diện dùng Spring MVC và Thymeleaf; dữ liệu lưu trong PostgreSQL trên Supabase.
 
-Project đã tích hợp framework và cấu hình kết nối database. Các chức năng bán hàng, tài khoản mẫu và giao diện nghiệp vụ chưa được triển khai.
+Project đã tích hợp framework và cấu hình kết nối database. Tài khoản đăng nhập thuộc bảng User Accounts của Salespoint trong schema `app`, không phải người dùng Supabase Auth.
 
 ## Chuẩn bị
 
@@ -32,3 +32,5 @@ Các biến được lưu cho tài khoản Windows của bạn, vẫn còn sau k
 ## Làm việc nhóm
 
 Clone repository, cấu hình biến môi trường trên máy của từng thành viên và tạo nhánh trước khi sửa. Không đưa thông tin đăng nhập vào commit.
+
+Để đăng nhập, cần có tài khoản Salespoint được cấp vai trò `MANAGER` hoặc `STAFF` trong database. Hỏi người quản lý nhóm để nhận tài khoản; không ghi mật khẩu vào repository. Màn hình đăng nhập ở `/login`, đăng xuất qua nút **Đăng xuất** trong ứng dụng.

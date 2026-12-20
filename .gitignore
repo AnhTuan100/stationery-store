@@ -37,3 +37,12 @@ build/
 .env.*
 !.env.example
 *.log
+
+work/
+
+### Local AI tooling and documentation ###
+/AGENTS.md
+/.agents/
+/.codex/
+/.specify/
+/docs/

@@ -9,6 +9,7 @@ import org.salespointframework.catalog.Product;
 import org.salespointframework.catalog.Product.ProductIdentifier;
 import org.salespointframework.inventory.UniqueInventoryItem;
 import org.salespointframework.useraccount.UserAccount;
+import org.salespointframework.useraccount.Role;
 import org.salespointframework.useraccount.web.LoggedIn;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
@@ -42,7 +43,7 @@ public class InventoryController {
      */
     @GetMapping
     @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
-    public String viewInventory(Model model) {
+    public String viewInventory(Model model, @LoggedIn Optional<UserAccount> currentUser) {
         List<UniqueInventoryItem> items = inventoryService.findAllItems().toList();
         List<UniqueInventoryItem> outOfStockItems = inventoryService.findOutOfStockItems().toList();
         List<StockImportRecord> recentImports = inventoryService.findImportHistory().stream()
@@ -53,6 +54,7 @@ public class InventoryController {
         model.addAttribute("outOfStockCount", outOfStockItems.size());
         model.addAttribute("products", catalog.findAll().toList());
         model.addAttribute("recentImports", recentImports);
+        model.addAttribute("canImport", currentUser.map(user -> user.hasRole(Role.of("MANAGER"))).orElse(false));
 
         if (!model.containsAttribute("importForm")) {
             model.addAttribute("importForm", new StockImportForm());
