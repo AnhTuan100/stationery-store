@@ -241,4 +241,24 @@ class InventoryServiceTest {
 
         verify(uniqueInventory, never()).save(any());
     }
+
+    @Test
+    void lockAndVerifyOrderStock_acquiresOrderedLocksBeforeCheckingStock() {
+        when(uniqueInventory.findByProductIdentifier(notebook.getId()))
+                .thenReturn(Optional.of(new UniqueInventoryItem(notebook, Quantity.of(10))));
+        when(uniqueInventory.findByProductIdentifier(pen.getId()))
+                .thenReturn(Optional.of(new UniqueInventoryItem(pen, Quantity.of(5))));
+
+        Order order = new Order(UserAccountIdentifier.of("staff-1"), Cash.CASH);
+        order.addOrderLine(notebook, Quantity.of(2));
+        order.addOrderLine(pen, Quantity.of(1));
+
+        inventoryService.lockAndVerifyOrderStock(order);
+
+        InOrder inOrder = inOrder(productStockLock, uniqueInventory);
+        inOrder.verify(productStockLock).lockProductsInOrder(any());
+        inOrder.verify(uniqueInventory).findByProductIdentifier(notebook.getId());
+        inOrder.verify(uniqueInventory).findByProductIdentifier(pen.getId());
+        verify(uniqueInventory, never()).save(any());
+    }
 }
