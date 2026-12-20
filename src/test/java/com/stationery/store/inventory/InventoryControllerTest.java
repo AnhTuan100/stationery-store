@@ -28,6 +28,7 @@ import org.salespointframework.catalog.Catalog;
 import org.salespointframework.catalog.Product;
 import org.salespointframework.inventory.UniqueInventoryItem;
 import org.salespointframework.quantity.Quantity;
+import org.salespointframework.useraccount.Role;
 import org.salespointframework.useraccount.UserAccount;
 import org.salespointframework.useraccount.web.LoggedIn;
 import org.springframework.core.MethodParameter;
@@ -50,27 +51,32 @@ class InventoryControllerTest {
     private Catalog<Product> catalog;
 
     private MockMvc mockMvc;
+    private UserAccount managerAccount;
     private Product notebook;
 
     @BeforeEach
     void setUp() {
-        UserAccount managerAccount = mock(UserAccount.class);
+        managerAccount = mock(UserAccount.class);
         org.mockito.Mockito.lenient().when(managerAccount.getUsername()).thenReturn("trang_manager");
+        org.mockito.Mockito.lenient().when(managerAccount.hasRole(Role.of("MANAGER"))).thenReturn(true);
 
+        mockMvc = buildMockMvc(Optional.of(managerAccount));
+        notebook = new Product("Vo 200 trang Thien Long", Money.of(15_000, "VND"));
+    }
+
+    private MockMvc buildMockMvc(Optional<UserAccount> loggedInUser) {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
 
         InventoryController controller = new InventoryController(inventoryService, catalog);
-        mockMvc = MockMvcBuilders.standaloneSetup(controller)
+        return MockMvcBuilders.standaloneSetup(controller)
                 .setValidator(validator)
-                .setCustomArgumentResolvers(new LoggedInUserResolver(Optional.of(managerAccount)))
+                .setCustomArgumentResolvers(new LoggedInUserResolver(loggedInUser))
                 .build();
-
-        notebook = new Product("Vo 200 trang Thien Long", Money.of(15_000, "VND"));
     }
 
     @Test
-    void viewInventory_populatesModelAndRendersIndexView() throws Exception {
+    void viewInventory_showsImportFormForManager() throws Exception {
         UniqueInventoryItem item = new UniqueInventoryItem(notebook, Quantity.of(12));
         when(inventoryService.findAllItems()).thenReturn(Streamable.of(item));
         when(inventoryService.findOutOfStockItems()).thenReturn(Streamable.empty());
@@ -81,7 +87,26 @@ class InventoryControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("inventory/index"))
                 .andExpect(model().attribute("outOfStockCount", 0))
+                .andExpect(model().attribute("canImportStock", true))
                 .andExpect(model().attributeExists("inventoryItems", "products", "recentImports", "importForm"));
+    }
+
+    @Test
+    void viewInventory_hidesImportFormForStaff() throws Exception {
+        UserAccount staffAccount = mock(UserAccount.class);
+        when(staffAccount.hasRole(Role.of("MANAGER"))).thenReturn(false);
+
+        UniqueInventoryItem item = new UniqueInventoryItem(notebook, Quantity.of(12));
+        when(inventoryService.findAllItems()).thenReturn(Streamable.of(item));
+        when(inventoryService.findOutOfStockItems()).thenReturn(Streamable.empty());
+        when(inventoryService.findImportHistory()).thenReturn(List.of());
+
+        MockMvc staffMockMvc = buildMockMvc(Optional.of(staffAccount));
+        staffMockMvc.perform(get("/inventory"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("inventory/index"))
+                .andExpect(model().attribute("canImportStock", false))
+                .andExpect(model().attributeDoesNotExist("importForm", "products"));
     }
 
     @Test
