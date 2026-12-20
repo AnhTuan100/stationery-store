@@ -8,6 +8,7 @@ import org.salespointframework.catalog.Catalog;
 import org.salespointframework.catalog.Product;
 import org.salespointframework.catalog.Product.ProductIdentifier;
 import org.salespointframework.inventory.UniqueInventoryItem;
+import org.salespointframework.useraccount.Role;
 import org.salespointframework.useraccount.UserAccount;
 import org.salespointframework.useraccount.web.LoggedIn;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -29,6 +30,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @RequestMapping("/inventory")
 public class InventoryController {
 
+    private static final Role MANAGER_ROLE = Role.of("MANAGER");
+
     private final InventoryService inventoryService;
     private final Catalog<Product> catalog;
 
@@ -42,20 +45,26 @@ public class InventoryController {
      */
     @GetMapping
     @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
-    public String viewInventory(Model model) {
+    public String viewInventory(Model model, @LoggedIn Optional<UserAccount> currentUser) {
         List<UniqueInventoryItem> items = inventoryService.findAllItems().toList();
         List<UniqueInventoryItem> outOfStockItems = inventoryService.findOutOfStockItems().toList();
         List<StockImportRecord> recentImports = inventoryService.findImportHistory().stream()
                 .limit(10)
                 .toList();
+        boolean canImportStock = currentUser
+                .map(user -> user.hasRole(MANAGER_ROLE))
+                .orElse(false);
 
         model.addAttribute("inventoryItems", items);
         model.addAttribute("outOfStockCount", outOfStockItems.size());
-        model.addAttribute("products", catalog.findAll().toList());
         model.addAttribute("recentImports", recentImports);
+        model.addAttribute("canImportStock", canImportStock);
 
-        if (!model.containsAttribute("importForm")) {
-            model.addAttribute("importForm", new StockImportForm());
+        if (canImportStock) {
+            model.addAttribute("products", catalog.findAll().toList());
+            if (!model.containsAttribute("importForm")) {
+                model.addAttribute("importForm", new StockImportForm());
+            }
         }
         return "inventory/index";
     }
