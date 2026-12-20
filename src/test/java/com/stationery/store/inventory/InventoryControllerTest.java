@@ -1,0 +1,169 @@
+package com.stationery.store.inventory;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import org.javamoney.moneta.Money;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.salespointframework.catalog.Catalog;
+import org.salespointframework.catalog.Product;
+import org.salespointframework.inventory.UniqueInventoryItem;
+import org.salespointframework.quantity.Quantity;
+import org.salespointframework.useraccount.UserAccount;
+import org.salespointframework.useraccount.web.LoggedIn;
+import org.springframework.core.MethodParameter;
+import org.springframework.data.util.Streamable;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
+import org.springframework.web.bind.support.WebDataBinderFactory;
+import org.springframework.web.context.request.NativeWebRequest;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.method.support.ModelAndViewContainer;
+
+@ExtendWith(MockitoExtension.class)
+class InventoryControllerTest {
+
+    @Mock
+    private InventoryService inventoryService;
+
+    @Mock
+    private Catalog<Product> catalog;
+
+    private MockMvc mockMvc;
+    private Product notebook;
+
+    @BeforeEach
+    void setUp() {
+        UserAccount managerAccount = mock(UserAccount.class);
+        org.mockito.Mockito.lenient().when(managerAccount.getUsername()).thenReturn("trang_manager");
+
+        LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
+        validator.afterPropertiesSet();
+
+        InventoryController controller = new InventoryController(inventoryService, catalog);
+        mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .setValidator(validator)
+                .setCustomArgumentResolvers(new LoggedInUserResolver(Optional.of(managerAccount)))
+                .build();
+
+        notebook = new Product("Vo 200 trang Thien Long", Money.of(15_000, "VND"));
+    }
+
+    @Test
+    void viewInventory_populatesModelAndRendersIndexView() throws Exception {
+        UniqueInventoryItem item = new UniqueInventoryItem(notebook, Quantity.of(12));
+        when(inventoryService.findAllItems()).thenReturn(Streamable.of(item));
+        when(inventoryService.findOutOfStockItems()).thenReturn(Streamable.empty());
+        when(inventoryService.findImportHistory()).thenReturn(List.of());
+        when(catalog.findAll()).thenReturn(Streamable.of(notebook));
+
+        mockMvc.perform(get("/inventory"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("inventory/index"))
+                .andExpect(model().attribute("outOfStockCount", 0))
+                .andExpect(model().attributeExists("inventoryItems", "products", "recentImports", "importForm"));
+    }
+
+    @Test
+    void importStock_recordsImportAndRedirectsWithSuccessMessage_whenInputIsValid() throws Exception {
+        StockImportRecord saved = new StockImportRecord(
+                notebook.getId(),
+                notebook.getName(),
+                25L,
+                10L,
+                35L,
+                "trang_manager",
+                "Nhap bo sung",
+                LocalDateTime.of(2026, 12, 20, 11, 0));
+
+        when(catalog.findById(notebook.getId())).thenReturn(Optional.of(notebook));
+        when(inventoryService.importStock(notebook, 25L, "trang_manager", "Nhap bo sung")).thenReturn(saved);
+
+        mockMvc.perform(post("/inventory/import")
+                        .param("productId", notebook.getId().toString())
+                        .param("quantity", "25")
+                        .param("note", "Nhap bo sung"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/inventory"))
+                .andExpect(flash().attributeExists("successMessage"));
+
+        verify(inventoryService).importStock(notebook, 25L, "trang_manager", "Nhap bo sung");
+    }
+
+    @Test
+    void importStock_rejectsNonPositiveQuantityAndRedirectsWithErrorMessage() throws Exception {
+        mockMvc.perform(post("/inventory/import")
+                        .param("productId", notebook.getId().toString())
+                        .param("quantity", "0"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/inventory"))
+                .andExpect(flash().attributeExists("errorMessage"));
+
+        verify(inventoryService, never()).importStock(any(), anyLong(), any(), any());
+    }
+
+    @Test
+    void importStock_redirectsWithErrorMessage_whenProductDoesNotExist() throws Exception {
+        when(catalog.findById(notebook.getId())).thenReturn(Optional.empty());
+
+        mockMvc.perform(post("/inventory/import")
+                        .param("productId", notebook.getId().toString())
+                        .param("quantity", "10"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/inventory"))
+                .andExpect(flash().attributeExists("errorMessage"));
+
+        verify(inventoryService, never()).importStock(any(), anyLong(), any(), any());
+    }
+
+    @Test
+    void viewImportHistory_filtersByProductIdWhenProvided() throws Exception {
+        when(inventoryService.findImportHistoryByProduct(eq(notebook.getId()))).thenReturn(List.of());
+        when(catalog.findAll()).thenReturn(Streamable.of(notebook));
+
+        mockMvc.perform(get("/inventory/history").param("productId", notebook.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("inventory/history"))
+                .andExpect(model().attribute("selectedProductId", notebook.getId().toString()))
+                .andExpect(model().attributeExists("importRecords", "products"));
+
+        verify(inventoryService).findImportHistoryByProduct(notebook.getId());
+    }
+
+    private record LoggedInUserResolver(Optional<UserAccount> user) implements HandlerMethodArgumentResolver {
+
+        @Override
+        public boolean supportsParameter(MethodParameter parameter) {
+            return parameter.hasParameterAnnotation(LoggedIn.class);
+        }
+
+        @Override
+        public Object resolveArgument(
+                MethodParameter parameter,
+                ModelAndViewContainer mavContainer,
+                NativeWebRequest webRequest,
+                WebDataBinderFactory binderFactory) {
+            return user;
+        }
+    }
+}
