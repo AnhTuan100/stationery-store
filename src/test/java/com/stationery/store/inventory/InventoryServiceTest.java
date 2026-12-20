@@ -3,12 +3,16 @@ package com.stationery.store.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.javamoney.moneta.Money;
@@ -18,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.salespointframework.catalog.Product;
@@ -42,13 +47,17 @@ class InventoryServiceTest {
     @Mock
     private BusinessTime businessTime;
 
+    @Mock
+    private ProductStockLock productStockLock;
+
     private InventoryService inventoryService;
     private Product notebook;
     private Product pen;
 
     @BeforeEach
     void setUp() {
-        inventoryService = new InventoryService(uniqueInventory, importRecordRepository, businessTime);
+        inventoryService = new InventoryService(
+                uniqueInventory, importRecordRepository, businessTime, productStockLock);
         notebook = new Product("Vo 200 trang Thien Long", Money.of(15_000, "VND"));
         pen = new Product("But bi TL-027", Money.of(5_000, "VND"));
     }
@@ -93,6 +102,12 @@ class InventoryServiceTest {
 
         StockImportRecord record = inventoryService.importStock(notebook, 15, "manager", null);
 
+        InOrder order = inOrder(productStockLock, uniqueInventory, importRecordRepository);
+        order.verify(productStockLock).lockProduct(notebook.getId());
+        order.verify(uniqueInventory).findByProduct(notebook);
+        order.verify(uniqueInventory).save(existing);
+        order.verify(importRecordRepository).save(any(StockImportRecord.class));
+
         assertThat(existing.getQuantity()).isEqualTo(Quantity.of(25));
         assertThat(record.getStockBefore()).isEqualTo(10);
         assertThat(record.getStockAfter()).isEqualTo(25);
@@ -106,8 +121,25 @@ class InventoryServiceTest {
         assertThatThrownBy(() -> inventoryService.importStock(notebook, invalidAmount, "manager", "invalid"))
                 .isInstanceOf(InvalidQuantityException.class);
 
+        verify(productStockLock, never()).lockProduct(any());
         verify(uniqueInventory, never()).save(any());
         verify(importRecordRepository, never()).save(any());
+    }
+
+    @Test
+    void jpaProductStockLock_locksDistinctProductsInDeterministicOrder() {
+        EntityManager entityManager = org.mockito.Mockito.mock(EntityManager.class);
+        JpaProductStockLock lock = new JpaProductStockLock(entityManager);
+
+        ProductIdentifier idB = ProductIdentifier.of("prod-b");
+        ProductIdentifier idA = ProductIdentifier.of("prod-a");
+
+        lock.lockProductsInOrder(List.of(idB, idA, idB));
+
+        InOrder order = inOrder(entityManager);
+        order.verify(entityManager).find(Product.class, idA, LockModeType.PESSIMISTIC_WRITE);
+        order.verify(entityManager).find(Product.class, idB, LockModeType.PESSIMISTIC_WRITE);
+        order.verifyNoMoreInteractions();
     }
 
     @Test

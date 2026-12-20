@@ -35,15 +35,18 @@ public class InventoryService {
     private final UniqueInventory<UniqueInventoryItem> uniqueInventory;
     private final StockImportRecordRepository importRecordRepository;
     private final BusinessTime businessTime;
+    private final ProductStockLock productStockLock;
 
     public InventoryService(
             UniqueInventory<UniqueInventoryItem> uniqueInventory,
             StockImportRecordRepository importRecordRepository,
-            BusinessTime businessTime) {
+            BusinessTime businessTime,
+            ProductStockLock productStockLock) {
         this.uniqueInventory = Objects.requireNonNull(uniqueInventory, "uniqueInventory must not be null");
         this.importRecordRepository = Objects.requireNonNull(
                 importRecordRepository, "importRecordRepository must not be null");
         this.businessTime = Objects.requireNonNull(businessTime, "businessTime must not be null");
+        this.productStockLock = Objects.requireNonNull(productStockLock, "productStockLock must not be null");
     }
 
     /**
@@ -85,6 +88,8 @@ public class InventoryService {
     public StockImportRecord importStock(Product product, long amount, String importedBy, String note) {
         Objects.requireNonNull(product, "product must not be null");
         requirePositiveQuantity(amount);
+
+        productStockLock.lockProduct(product.getId());
 
         Quantity delta = product.createQuantity(amount);
         Optional<UniqueInventoryItem> existing = uniqueInventory.findByProduct(product);
