@@ -24,8 +24,11 @@ import org.salespointframework.catalog.Product;
 import org.salespointframework.catalog.Product.ProductIdentifier;
 import org.salespointframework.inventory.UniqueInventory;
 import org.salespointframework.inventory.UniqueInventoryItem;
+import org.salespointframework.order.Order;
+import org.salespointframework.payment.Cash;
 import org.salespointframework.quantity.Quantity;
 import org.salespointframework.time.BusinessTime;
+import org.salespointframework.useraccount.UserAccount.UserAccountIdentifier;
 
 @ExtendWith(MockitoExtension.class)
 class InventoryServiceTest {
@@ -165,6 +168,43 @@ class InventoryServiceTest {
                     assertThat(ise.getProductId()).isEqualTo(pen.getId());
                     assertThat(ise.getRequestedQuantity()).isEqualTo(5L);
                     assertThat(ise.getAvailableQuantity()).isEqualTo(2L);
+                });
+
+        verify(uniqueInventory, never()).save(any());
+    }
+
+    @Test
+    void verifyOrderStock_succeedsWhenSalespointOrderLinesFitAvailableStock() {
+        when(uniqueInventory.findByProductIdentifier(notebook.getId()))
+                .thenReturn(Optional.of(new UniqueInventoryItem(notebook, Quantity.of(10))));
+        when(uniqueInventory.findByProductIdentifier(pen.getId()))
+                .thenReturn(Optional.of(new UniqueInventoryItem(pen, Quantity.of(5))));
+
+        Order order = new Order(UserAccountIdentifier.of("staff-1"), Cash.CASH);
+        order.addOrderLine(notebook, Quantity.of(4));
+        order.addOrderLine(pen, Quantity.of(5));
+
+        inventoryService.verifyOrderStock(order);
+
+        verify(uniqueInventory, never()).save(any());
+    }
+
+    @Test
+    void verifyOrderStock_aggregatesDuplicateProductLinesAndRejectsCumulativeShortage() {
+        when(uniqueInventory.findByProductIdentifier(pen.getId()))
+                .thenReturn(Optional.of(new UniqueInventoryItem(pen, Quantity.of(5))));
+
+        Order order = new Order(UserAccountIdentifier.of("staff-1"), Cash.CASH);
+        order.addOrderLine(pen, Quantity.of(3));
+        order.addOrderLine(pen, Quantity.of(4));
+
+        assertThatThrownBy(() -> inventoryService.verifyOrderStock(order))
+                .isInstanceOf(InsufficientStockException.class)
+                .satisfies(ex -> {
+                    InsufficientStockException ise = (InsufficientStockException) ex;
+                    assertThat(ise.getProductId()).isEqualTo(pen.getId());
+                    assertThat(ise.getRequestedQuantity()).isEqualTo(7L);
+                    assertThat(ise.getAvailableQuantity()).isEqualTo(5L);
                 });
 
         verify(uniqueInventory, never()).save(any());
