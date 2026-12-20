@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lịch sử nhập hàng - Cửa hàng văn phòng phẩm</title>
+    <style>
+        :root {
+            --bg: #f5f7fb;
+            --surface: #ffffff;
+            --border: #dfe4ee;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --primary: #1d4ed8;
+            --primary-hover: #1e40af;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 24px 16px 48px;
+        }
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .header h1 { margin: 0; font-size: 1.5rem; }
+        .btn {
+            display: inline-block;
+            padding: 9px 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            text-decoration: none;
+            font-size: 0.92rem;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .btn-primary {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #fff;
+        }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 18px 20px;
+            margin-bottom: 20px;
+        }
+        .filter-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+        select {
+            min-width: 260px;
+            padding: 9px 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.94rem;
+            background: #fff;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.93rem;
+        }
+        th, td {
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+        th {
+            background: #f9fafb;
+            font-weight: 600;
+            color: var(--muted);
+            font-size: 0.84rem;
+            text-transform: uppercase;
+        }
+        .num { text-align: right; font-variant-numeric: tabular-nums; }
+        .empty {
+            color: var(--muted);
+            text-align: center;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>Lịch sử nhập hàng</h1>
+        <a class="btn" th:href="@{/inventory}">← Quay lại tồn kho</a>
+    </div>
+
+    <section class="card">
+        <form class="filter-row" th:action="@{/inventory/history}" method="get">
+            <label for="productId"><strong>Lọc theo sản phẩm:</strong></label>
+            <select id="productId" name="productId">
+                <option value="" th:selected="${selectedProductId == ''}">Tất cả sản phẩm</option>
+                <option th:each="product : ${products}"
+                        th:value="${product.id}"
+                        th:text="${product.name}"
+                        th:selected="${selectedProductId == product.id.toString()}">Tên sản phẩm</option>
+            </select>
+            <button type="submit" class="btn btn-primary">Lọc</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <table>
+            <thead>
+            <tr>
+                <th>Thời gian</th>
+                <th>Sản phẩm</th>
+                <th class="num">Số lượng nhập</th>
+                <th class="num">Tồn trước → sau</th>
+                <th>Người nhập</th>
+                <th>Ghi chú</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:if="${#lists.isEmpty(importRecords)}">
+                <td colspan="6" class="empty">Không có bản ghi nhập hàng nào phù hợp.</td>
+            </tr>
+            <tr th:each="record : ${importRecords}">
+                <td th:text="${#temporals.format(record.importedAt, 'dd/MM/yyyy HH:mm')}">20/12/2026 09:00</td>
+                <td th:text="${record.productName}">Tên sản phẩm</td>
+                <td class="num" th:text="'+' + ${record.quantityAdded}">+10</td>
+                <td class="num" th:text="${record.stockBefore} + ' → ' + ${record.stockAfter}">0 → 10</td>
+                <td th:text="${record.importedBy}">manager</td>
+                <td th:text="${record.note != null ? record.note : '-'}">-</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</div>
+</body>
+</html>

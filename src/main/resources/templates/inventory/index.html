@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản lý tồn kho - Cửa hàng văn phòng phẩm</title>
+    <style>
+        :root {
+            --bg: #f5f7fb;
+            --surface: #ffffff;
+            --border: #dfe4ee;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --primary: #1d4ed8;
+            --primary-hover: #1e40af;
+            --success-bg: #ecfdf5;
+            --success-text: #065f46;
+            --danger-bg: #fef2f2;
+            --danger-text: #991b1b;
+            --warn-bg: #fffbeb;
+            --warn-text: #92400e;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 24px 16px 48px;
+        }
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 1.5rem;
+        }
+        .nav-links {
+            display: flex;
+            gap: 10px;
+        }
+        .btn {
+            display: inline-block;
+            padding: 9px 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            text-decoration: none;
+            font-size: 0.92rem;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .btn-primary {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #fff;
+        }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .alert {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            border: 1px solid transparent;
+            font-size: 0.95rem;
+        }
+        .alert-success {
+            background: var(--success-bg);
+            color: var(--success-text);
+            border-color: #a7f3d0;
+        }
+        .alert-danger {
+            background: var(--danger-bg);
+            color: var(--danger-text);
+            border-color: #fecaca;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 18px 20px;
+            margin-bottom: 20px;
+        }
+        .stat-label {
+            color: var(--muted);
+            font-size: 0.88rem;
+        }
+        .stat-value {
+            font-size: 1.65rem;
+            font-weight: 700;
+            margin-top: 4px;
+        }
+        .card h2 {
+            margin: 0 0 14px;
+            font-size: 1.15rem;
+        }
+        .form-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr 2fr auto;
+            gap: 12px;
+            align-items: end;
+        }
+        @media (max-width: 768px) {
+            .form-grid { grid-template-columns: 1fr; }
+        }
+        label {
+            display: block;
+            font-size: 0.88rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        input, select {
+            width: 100%;
+            padding: 9px 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.94rem;
+            background: #fff;
+        }
+        .field-error {
+            color: var(--danger-text);
+            font-size: 0.82rem;
+            margin-top: 4px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.93rem;
+        }
+        th, td {
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+        th {
+            background: #f9fafb;
+            font-weight: 600;
+            color: var(--muted);
+            font-size: 0.84rem;
+            text-transform: uppercase;
+        }
+        .num { text-align: right; font-variant-numeric: tabular-nums; }
+        .badge {
+            display: inline-block;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .badge-ok { background: var(--success-bg); color: var(--success-text); }
+        .badge-out { background: var(--danger-bg); color: var(--danger-text); }
+        .empty {
+            color: var(--muted);
+            text-align: center;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>Quản lý tồn kho &amp; Nhập hàng</h1>
+        <div class="nav-links">
+            <a class="btn" th:href="@{/inventory/history}">Lịch sử nhập hàng</a>
+        </div>
+    </div>
+
+    <div class="alert alert-success" th:if="${successMessage}" th:text="${successMessage}"></div>
+    <div class="alert alert-danger" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+
+    <div class="stats">
+        <div class="card" style="margin-bottom: 0;">
+            <div class="stat-label">Mặt hàng đang theo dõi tồn</div>
+            <div class="stat-value" th:text="${#lists.size(inventoryItems)}">0</div>
+        </div>
+        <div class="card" style="margin-bottom: 0;">
+            <div class="stat-label">Mặt hàng đang hết hàng</div>
+            <div class="stat-value" th:text="${outOfStockCount}">0</div>
+        </div>
+    </div>
+
+    <section class="card">
+        <h2>Nhập thêm hàng vào kho</h2>
+        <form th:action="@{/inventory/import}" th:object="${importForm}" method="post">
+            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <div class="form-grid">
+                <div>
+                    <label for="productId">Sản phẩm</label>
+                    <select id="productId" th:field="*{productId}" required>
+                        <option value="">-- Chọn sản phẩm --</option>
+                        <option th:each="product : ${products}"
+                                th:value="${product.id}"
+                                th:text="${product.name}">Tên sản phẩm</option>
+                    </select>
+                    <div class="field-error" th:if="${#fields.hasErrors('productId')}" th:errors="*{productId}"></div>
+                </div>
+                <div>
+                    <label for="quantity">Số lượng nhập</label>
+                    <input id="quantity" type="number" min="1" step="1" th:field="*{quantity}" placeholder="VD: 50" required>
+                    <div class="field-error" th:if="${#fields.hasErrors('quantity')}" th:errors="*{quantity}"></div>
+                </div>
+                <div>
+                    <label for="note">Ghi chú (tùy chọn)</label>
+                    <input id="note" type="text" maxlength="500" th:field="*{note}" placeholder="VD: Nhập lô mới đầu tháng">
+                    <div class="field-error" th:if="${#fields.hasErrors('note')}" th:errors="*{note}"></div>
+                </div>
+                <div>
+                    <button type="submit" class="btn btn-primary">Ghi nhận nhập kho</button>
+                </div>
+            </div>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>Tồn kho hiện tại</h2>
+        <table>
+            <thead>
+            <tr>
+                <th>Sản phẩm</th>
+                <th>Đơn giá</th>
+                <th class="num">Số lượng tồn</th>
+                <th>Trạng thái</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:if="${#lists.isEmpty(inventoryItems)}">
+                <td colspan="4" class="empty">Chưa có dữ liệu tồn kho. Hãy nhập hàng để bắt đầu theo dõi.</td>
+            </tr>
+            <tr th:each="item : ${inventoryItems}">
+                <td th:text="${item.product.name}">Tên sản phẩm</td>
+                <td th:text="${item.product.price}">0</td>
+                <td class="num" th:text="${item.quantity.amount}">0</td>
+                <td>
+                    <span class="badge badge-ok" th:if="${item.quantity.positive}">Còn hàng</span>
+                    <span class="badge badge-out" th:unless="${item.quantity.positive}">Hết hàng</span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="card">
+        <h2>Lịch sử nhập hàng gần đây</h2>
+        <table>
+            <thead>
+            <tr>
+                <th>Thời gian</th>
+                <th>Sản phẩm</th>
+                <th class="num">Số lượng nhập</th>
+                <th class="num">Tồn trước → sau</th>
+                <th>Người nhập</th>
+                <th>Ghi chú</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:if="${#lists.isEmpty(recentImports)}">
+                <td colspan="6" class="empty">Chưa có lịch sử nhập hàng nào.</td>
+            </tr>
+            <tr th:each="record : ${recentImports}">
+                <td th:text="${#temporals.format(record.importedAt, 'dd/MM/yyyy HH:mm')}">20/12/2026 09:00</td>
+                <td th:text="${record.productName}">Tên sản phẩm</td>
+                <td class="num" th:text="'+' + ${record.quantityAdded}">+10</td>
+                <td class="num" th:text="${record.stockBefore} + ' → ' + ${record.stockAfter}">0 → 10</td>
+                <td th:text="${record.importedBy}">manager</td>
+                <td th:text="${record.note != null ? record.note : '-'}">-</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</div>
+</body>
+</html>
