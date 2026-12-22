@@ -12,6 +12,7 @@ import org.salespointframework.useraccount.Role;
 import org.salespointframework.useraccount.UserAccount;
 import org.salespointframework.useraccount.web.LoggedIn;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -111,6 +112,10 @@ public class InventoryController {
         } catch (InvalidQuantityException ex) {
             redirectAttributes.addFlashAttribute("importForm", form);
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        } catch (ConcurrencyFailureException ex) {
+            redirectAttributes.addFlashAttribute("importForm", form);
+            redirectAttributes.addFlashAttribute(
+                    "errorMessage", "Kho đang được cập nhật. Vui lòng kiểm tra tồn kho và thử lại.");
         }
 
         return "redirect:/inventory";
