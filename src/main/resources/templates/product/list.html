@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sản phẩm - Cửa hàng văn phòng phẩm</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #f5f7fb; color: #1f2937; margin: 0; }
+        main { max-width: 1120px; margin: auto; padding: 24px; }
+        header, form.search { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+        header { justify-content: space-between; }
+        a, button { padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1; background: white; color: #1d4ed8; text-decoration: none; cursor: pointer; }
+        input { padding: 9px; border: 1px solid #cbd5e1; border-radius: 6px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; background: white; }
+        th, td { padding: 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+        .muted { color: #64748b; }
+        .notice { padding: 10px; background: #dcfce7; }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <h1>Danh mục sản phẩm</h1>
+        <nav>
+            <a th:href="@{/inventory}">Tồn kho</a>
+            <a th:if="${canManage}" th:href="@{/products/new}">Thêm sản phẩm</a>
+            <form th:action="@{/logout}" method="post" style="display:inline"><button type="submit">Đăng xuất</button></form>
+        </nav>
+    </header>
+    <p class="notice" th:if="${message}" th:text="${message}"></p>
+    <form class="search" th:action="@{/products}" method="get">
+        <label for="q">Tìm theo tên hoặc mã:</label>
+        <input id="q" name="q" th:value="${query}">
+        <button type="submit">Tìm</button>
+    </form>
+    <table>
+        <thead><tr><th>Mã</th><th>Tên</th><th>Danh mục</th><th>Thương hiệu</th><th>Đơn vị</th><th>Giá (VND)</th><th>Trạng thái</th><th>Quản lý</th></tr></thead>
+        <tbody>
+            <tr th:if="${#lists.isEmpty(products)}"><td colspan="8">Không tìm thấy sản phẩm.</td></tr>
+            <tr th:each="entry : ${products}">
+                <td class="muted" th:text="${entry.product.id}"></td>
+                <td th:text="${entry.product.name}"></td>
+                <td th:text="${entry.product.categories.stream().findFirst().orElse('-')}"></td>
+                <td th:text="${entry.details != null ? entry.details.brand : '-'}"></td>
+                <td th:text="${entry.details != null ? entry.details.unit : '-'}"></td>
+                <td th:text="${entry.product.price}"></td>
+                <td th:text="${entry.details != null && entry.details.active ? 'Đang bán' : 'Ngừng bán'}"></td>
+                <td th:if="${canManage}">
+                    <a th:href="@{/products/{id}/edit(id=${entry.product.id})}">Sửa</a>
+                    <form th:if="${entry.details != null && entry.details.active}"
+                          th:action="@{/products/{id}/discontinue(id=${entry.product.id})}" method="post" style="display:inline">
+                        <button type="submit">Ngừng bán</button>
+                    </form>
+                </td>
+                <td th:unless="${canManage}">—</td>
+            </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

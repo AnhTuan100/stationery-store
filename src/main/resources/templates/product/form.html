@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${formTitle}">Sản phẩm</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #f5f7fb; color: #1f2937; margin: 0; }
+        main { max-width: 540px; margin: 5vh auto; padding: 24px; background: white; border: 1px solid #dfe4ee; border-radius: 10px; }
+        label { display: block; margin: 14px 0 5px; font-weight: 600; }
+        input { box-sizing: border-box; width: 100%; padding: 9px; border: 1px solid #b8c2d1; border-radius: 6px; }
+        .error { color: #b91c1c; font-size: .9rem; }
+        button, a { display: inline-block; margin-top: 18px; padding: 10px 14px; border: 0; border-radius: 6px; background: #1d4ed8; color: white; text-decoration: none; cursor: pointer; }
+        a { background: #64748b; }
+    </style>
+</head>
+<body>
+<main>
+    <h1 th:text="${formTitle}">Sản phẩm</h1>
+    <form th:action="${formAction}" th:object="${productForm}" method="post">
+        <label for="name">Tên sản phẩm</label><input id="name" th:field="*{name}" maxlength="150" required>
+        <div class="error" th:errors="*{name}"></div>
+        <label for="price">Giá bán (VND)</label><input id="price" type="number" min="1" step="1" th:field="*{price}" required>
+        <div class="error" th:errors="*{price}"></div>
+        <label for="category">Danh mục</label><input id="category" th:field="*{category}" maxlength="80" required>
+        <div class="error" th:errors="*{category}"></div>
+        <label for="brand">Thương hiệu</label><input id="brand" th:field="*{brand}" maxlength="80" required>
+        <div class="error" th:errors="*{brand}"></div>
+        <label for="unit">Đơn vị tính</label><input id="unit" th:field="*{unit}" maxlength="40" required>
+        <div class="error" th:errors="*{unit}"></div>
+        <button type="submit">Lưu</button> <a th:href="@{/products}">Hủy</a>
+    </form>
+</main>
+</body>
+</html>
