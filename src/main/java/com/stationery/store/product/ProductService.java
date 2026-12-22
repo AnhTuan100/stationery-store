@@ -1,0 +1,103 @@
+package com.stationery.store.product;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import org.javamoney.moneta.Money;
+import org.salespointframework.catalog.Catalog;
+import org.salespointframework.catalog.Product;
+import org.salespointframework.catalog.Product.ProductIdentifier;
+import org.salespointframework.inventory.UniqueInventory;
+import org.salespointframework.inventory.UniqueInventoryItem;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional(readOnly = true)
+public class ProductService {
+
+    private final Catalog<Product> catalog;
+    private final ProductDetailsRepository detailsRepository;
+    private final UniqueInventory<UniqueInventoryItem> inventory;
+
+    public ProductService(Catalog<Product> catalog, ProductDetailsRepository detailsRepository,
+            UniqueInventory<UniqueInventoryItem> inventory) {
+        this.catalog = catalog;
+        this.detailsRepository = detailsRepository;
+        this.inventory = inventory;
+    }
+
+    public List<ProductView> search(String query) {
+        String term = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+        return catalog.findAll().stream()
+                .filter(product -> term.isEmpty()
+                        || product.getName().toLowerCase(Locale.ROOT).contains(term)
+                        || product.getId().toString().toLowerCase(Locale.ROOT).contains(term))
+                .map(product -> new ProductView(product,
+                        detailsFor(product)))
+                .toList();
+    }
+
+    public ProductView get(ProductIdentifier id) {
+        Product product = catalog.findById(id)
+                .orElseThrow(ProductNotFoundException::new);
+        ProductDetails details = detailsFor(product);
+        return new ProductView(product, details);
+    }
+
+    public boolean isAvailableForSale(ProductIdentifier id) {
+        return catalog.findById(id).isPresent()
+                && detailsRepository.findById(id.toString()).map(ProductDetails::isActive).orElse(true);
+    }
+
+    @Transactional
+    public Product create(ProductForm form) {
+        validate(form);
+        Product product = new Product(form.getName().strip(), Money.of(form.getPrice(), "VND"));
+        product.addCategory(form.getCategory().strip());
+        Product saved = catalog.save(product);
+        inventory.save(new UniqueInventoryItem(saved, saved.createQuantity(0)));
+        detailsRepository.save(new ProductDetails(saved.getId(), form.getBrand().strip(), form.getUnit().strip()));
+        return saved;
+    }
+
+    @Transactional
+    public void update(ProductIdentifier id, ProductForm form) {
+        validate(form);
+        ProductView view = get(id);
+        Product product = view.product();
+        product.setName(form.getName().strip());
+        product.setPrice(Money.of(form.getPrice(), "VND"));
+        product.getCategories().toList().forEach(product::removeCategory);
+        product.addCategory(form.getCategory().strip());
+        view.details().update(form.getBrand().strip(), form.getUnit().strip());
+        catalog.save(product);
+        detailsRepository.save(view.details());
+    }
+
+    @Transactional
+    public void discontinue(ProductIdentifier id) {
+        ProductView view = get(id);
+        view.details().discontinue();
+        detailsRepository.save(view.details());
+    }
+
+    private ProductDetails detailsFor(Product product) {
+        // Products created before this feature have no stationery-specific row yet.
+        return detailsRepository.findById(product.getId().toString())
+                .orElseGet(() -> new ProductDetails(product.getId(), "Chưa cập nhật", "cái"));
+    }
+
+    private void validate(ProductForm form) {
+        Objects.requireNonNull(form, "form");
+        if (form.getName() == null || form.getName().isBlank()
+                || form.getCategory() == null || form.getCategory().isBlank()
+                || form.getBrand() == null || form.getBrand().isBlank()
+                || form.getUnit() == null || form.getUnit().isBlank()
+                || form.getPrice() == null || form.getPrice().compareTo(BigDecimal.ZERO) <= 0
+                || form.getPrice().scale() > 0) {
+            throw new IllegalArgumentException("Thông tin sản phẩm không hợp lệ.");
+        }
+    }
+}
