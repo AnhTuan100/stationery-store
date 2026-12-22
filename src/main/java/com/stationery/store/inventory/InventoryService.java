@@ -88,6 +88,9 @@ public class InventoryService {
     public StockImportRecord importStock(Product product, long amount, String importedBy, String note) {
         Objects.requireNonNull(product, "product must not be null");
         requirePositiveQuantity(amount);
+        if (note != null && note.length() > 500) {
+            throw new IllegalArgumentException("Ghi chú không được vượt quá 500 ký tự.");
+        }
 
         productStockLock.lockProduct(product.getId());
 
@@ -99,6 +102,11 @@ public class InventoryService {
         if (existing.isPresent()) {
             UniqueInventoryItem item = existing.get();
             stockBefore = toWholeUnits(item.getQuantity());
+            try {
+                Math.addExact(stockBefore, amount);
+            } catch (ArithmeticException ex) {
+                throw new InvalidQuantityException("Số lượng tồn kho vượt quá giới hạn cho phép.");
+            }
             updatedItem = uniqueInventory.save(item.increaseQuantity(delta));
         } else {
             stockBefore = 0L;

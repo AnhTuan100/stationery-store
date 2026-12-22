@@ -274,4 +274,24 @@ class InventoryServiceTest {
         inOrder.verify(uniqueInventory).findByProductIdentifier(pen.getId());
         verify(uniqueInventory, never()).save(any());
     }
+
+    @Test
+    void importStock_rejectsOverlongNoteBeforeAnyStockMutation() {
+        assertThatThrownBy(() -> inventoryService.importStock(notebook, 1, "manager", "x".repeat(501)))
+                .isInstanceOf(IllegalArgumentException.class);
+        org.mockito.Mockito.verifyNoInteractions(productStockLock, uniqueInventory, importRecordRepository);
+    }
+
+    @Test
+    void importStock_rejectsWholeUnitOverflowWithoutChangingExistingItem() {
+        UniqueInventoryItem existing = new UniqueInventoryItem(notebook, Quantity.of(1));
+        when(uniqueInventory.findByProduct(notebook)).thenReturn(Optional.of(existing));
+
+        assertThatThrownBy(() -> inventoryService.importStock(notebook, Long.MAX_VALUE, "manager", null))
+                .isInstanceOf(InvalidQuantityException.class);
+
+        assertThat(existing.getQuantity()).isEqualTo(Quantity.of(1));
+        verify(uniqueInventory, never()).save(any());
+        verify(importRecordRepository, never()).save(any());
+    }
 }
