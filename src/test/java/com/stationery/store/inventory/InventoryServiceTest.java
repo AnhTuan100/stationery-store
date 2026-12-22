@@ -10,11 +10,14 @@ import static org.mockito.Mockito.when;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.TypedQuery;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.hibernate.Locking;
+import org.hibernate.jpa.HibernateHints;
 import org.javamoney.moneta.Money;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -127,8 +130,13 @@ class InventoryServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void jpaProductStockLock_locksDistinctProductsInDeterministicOrder() {
         EntityManager entityManager = org.mockito.Mockito.mock(EntityManager.class);
+        TypedQuery<Product> query = org.mockito.Mockito.mock(TypedQuery.class, org.mockito.Mockito.RETURNS_SELF);
+        when(entityManager.createQuery(
+                "select product from Product product where product.id = :productId", Product.class))
+                .thenReturn(query);
         JpaProductStockLock lock = new JpaProductStockLock(entityManager);
 
         ProductIdentifier idB = ProductIdentifier.of("prod-b");
@@ -136,10 +144,15 @@ class InventoryServiceTest {
 
         lock.lockProductsInOrder(List.of(idB, idA, idB));
 
-        InOrder order = inOrder(entityManager);
-        order.verify(entityManager).find(Product.class, idA, LockModeType.PESSIMISTIC_WRITE);
-        order.verify(entityManager).find(Product.class, idB, LockModeType.PESSIMISTIC_WRITE);
+        InOrder order = inOrder(query);
+        order.verify(query).setParameter("productId", idA);
+        order.verify(query).getResultList();
+        order.verify(query).setParameter("productId", idB);
+        order.verify(query).getResultList();
         order.verifyNoMoreInteractions();
+        verify(query, org.mockito.Mockito.times(2)).setLockMode(LockModeType.PESSIMISTIC_WRITE);
+        verify(query, org.mockito.Mockito.times(2))
+                .setHint(HibernateHints.HINT_FOLLOW_ON_STRATEGY, Locking.FollowOn.DISALLOW);
     }
 
     @Test
