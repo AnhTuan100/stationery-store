@@ -60,6 +60,9 @@ public class CartController {
         return new Cart();
     }
 
+    /**
+     * Renders the product selection page for sales (FR-07).
+     */
     @GetMapping
     @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
     public String viewCart(
@@ -81,10 +84,18 @@ public class CartController {
         model.addAttribute("products", activeProducts);
         model.addAttribute("stockByProductId", stockByProductId);
         model.addAttribute("query", q);
-        model.addAttribute("cartItems", cart.stream().toList());
-        model.addAttribute("cartTotal", cartService.calculateTotal(cart));
-        model.addAttribute("paymentStrategies", orderService.getAvailablePaymentStrategies());
+        populateCartSummary(cart, model);
         return "order/cart";
+    }
+
+    /**
+     * Renders the dedicated shopping cart & simulated checkout page (FR-07, FR-08, FR-09).
+     */
+    @GetMapping("/view")
+    @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
+    public String viewCartDetails(@ModelAttribute("cart") Cart cart, Model model) {
+        populateCartSummary(cart, model);
+        return "order/cart-detail";
     }
 
     @PostMapping("/items")
@@ -133,10 +144,10 @@ public class CartController {
                             "Không đủ tồn kho: yêu cầu %d nhưng chỉ còn %d.",
                             ex.getRequestedQuantity(),
                             ex.getAvailableQuantity()));
-        }         catch (ProductDiscontinuedException | ProductNotFoundException | IllegalArgumentException ex) {
-        redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-    }
-        return "redirect:/cart";
+        } catch (ProductDiscontinuedException | ProductNotFoundException | IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/cart/view";
     }
 
     @PostMapping("/items/{cartItemId}/remove")
@@ -147,7 +158,7 @@ public class CartController {
             RedirectAttributes redirectAttributes) {
         cartService.removeItem(cart, cartItemId);
         redirectAttributes.addFlashAttribute("successMessage", "Đã xóa sản phẩm khỏi giỏ hàng.");
-        return "redirect:/cart";
+        return "redirect:/cart/view";
     }
 
     @PostMapping("/checkout")
@@ -181,7 +192,17 @@ public class CartController {
             redirectAttributes.addFlashAttribute(
                     "errorMessage", "Tồn kho đang được cập nhật bởi giao dịch khác. Vui lòng thử lại.");
         }
-        return "redirect:/cart";
+        return "redirect:/cart/view";
+    }
+
+    private void populateCartSummary(Cart cart, Model model) {
+        long totalQuantity = cart.stream()
+                .mapToLong(item -> item.getQuantity().getAmount().longValueExact())
+                .sum();
+        model.addAttribute("cartItems", cart.stream().toList());
+        model.addAttribute("cartItemCount", totalQuantity);
+        model.addAttribute("cartTotal", cartService.calculateTotal(cart));
+        model.addAttribute("paymentStrategies", orderService.getAvailablePaymentStrategies());
     }
 
     private long parsePositiveQuantity(String raw) {
