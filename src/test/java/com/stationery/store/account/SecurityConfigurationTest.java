@@ -61,11 +61,11 @@ class SecurityConfigurationTest {
                         .param("password", "test-only-password")
                         .param("_csrf", csrf))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/inventory"));
+                .andExpect(redirectedUrl("/dashboard"));
 
         mvc.perform(get("/?continue").session(session))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/inventory"));
+                .andExpect(redirectedUrl("/dashboard"));
 
         MvcResult secondPage = mvc.perform(get("/login").session(session)).andReturn();
         mvc.perform(post("/logout").session(session)

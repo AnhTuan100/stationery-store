@@ -20,7 +20,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/login", "/error", "/css/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/inventory/import").hasRole("MANAGER")
                         .anyRequest().authenticated())
-                .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/inventory", false).permitAll())
+                .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/dashboard", false).permitAll())
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout").permitAll())
                 .build();
     }
