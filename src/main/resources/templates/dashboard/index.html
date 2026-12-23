@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/store :: head('Tổng quan')}"></head>
+<body>
+<header th:replace="~{fragments/store :: header('dashboard')}"></header>
+<main id="main" class="page">
+    <div class="page-heading">
+        <div><h1 th:text="${dashboard.manager ? 'Tổng quan cửa hàng' : 'Tổng quan bán hàng'}"></h1><p th:text="${dashboard.manager ? 'Hoạt động hôm nay' : 'Hoạt động của bạn hôm nay'}"></p></div>
+        <div class="actions"><time class="dashboard-date" th:text="${#temporals.format(dashboard.date, 'dd/MM/yyyy')}"></time><a class="button button-primary" th:href="@{/cart}">Tạo đơn bán hàng</a></div>
+    </div>
+    <section class="dashboard-metrics" aria-label="Số liệu hôm nay">
+        <div class="metric"><span th:text="${dashboard.manager ? 'Đơn hoàn tất hôm nay' : 'Đơn của bạn hôm nay'}"></span><strong data-metric="orders" th:text="${dashboard.ordersToday}">0</strong><a th:href="@{/orders}">Xem đơn hàng</a></div>
+        <div class="metric"><span th:text="${dashboard.manager ? 'Tổng bán hôm nay' : 'Tổng bán của bạn'}"></span><strong data-metric="sales" th:text="${#numbers.formatDecimal(dashboard.salesToday.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</strong><small>Đơn đã hoàn tất</small></div>
+        <div class="metric"><span>Sản phẩm đang bán</span><strong data-metric="products" th:text="${dashboard.activeProducts}">0</strong><a th:href="@{/products}">Xem danh mục</a></div>
+        <div class="metric"><span>Mặt hàng hết tồn</span><strong data-metric="stock" th:text="${dashboard.outOfStockCount}">0</strong><a th:href="@{/inventory}">Kiểm tra kho</a></div>
+    </section>
+    <section class="quick-actions" aria-label="Thao tác nhanh">
+        <a class="quick-action" th:href="@{/cart}"><span>Bán hàng tại quầy</span><small>Chọn sản phẩm và thanh toán</small></a>
+        <a class="quick-action" th:if="${dashboard.manager}" th:href="@{/inventory}"><span>Nhập thêm hàng</span><small>Cập nhật số lượng thực nhận</small></a>
+        <a class="quick-action" th:if="${dashboard.manager}" th:href="@{/products/new}"><span>Thêm sản phẩm</span><small>Bổ sung mặt hàng kinh doanh</small></a>
+        <a class="quick-action" th:unless="${dashboard.manager}" th:href="@{/products}"><span>Tra cứu sản phẩm</span><small>Kiểm tra thông tin và giá bán</small></a>
+        <a class="quick-action" th:unless="${dashboard.manager}" th:href="@{/orders}"><span>Đơn hàng của bạn</span><small>Tra cứu các lần bán hàng</small></a>
+    </section>
+    <div class="dashboard-columns" th:classappend="${dashboard.manager ? '' : 'single-column'}">
+        <section class="panel panel-table" aria-labelledby="recent-title">
+            <div class="section-heading"><h2 id="recent-title" th:text="${dashboard.manager ? 'Đơn hàng gần đây' : 'Đơn gần đây của bạn'}"></h2><a class="text-link" th:href="@{/orders}">Xem tất cả</a></div>
+            <div class="table-scroll"><table><thead><tr><th scope="col">Mã đơn</th><th scope="col">Thời gian</th><th scope="col" class="num">Tổng tiền</th></tr></thead><tbody>
+                <tr th:if="${#lists.isEmpty(dashboard.recentOrders)}"><td colspan="3" class="empty">Chưa có đơn hoàn tất. <a th:href="@{/cart}">Tạo đơn bán hàng</a></td></tr>
+                <tr th:each="order : ${dashboard.recentOrders}"><td><a class="order-link" th:href="@{/orders/{id}(id=${order.id})}" th:title="${order.id}" th:text="${#strings.substring(order.id, 0, 8)}"></a></td><td class="date-cell" th:text="${order.createdAt != null ? #temporals.format(order.createdAt, 'dd/MM/yyyy HH:mm') : '—'}"></td><td class="num" th:text="${#numbers.formatDecimal(order.total.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'"></td></tr>
+            </tbody></table></div>
+        </section>
+        <section class="panel stock-notices" th:if="${dashboard.manager}" aria-labelledby="stock-notice-title">
+            <div class="section-heading"><h2 id="stock-notice-title">Cần nhập thêm</h2><a class="text-link" th:href="@{/inventory}">Về kho</a></div>
+            <p class="empty-stock" th:if="${#lists.isEmpty(dashboard.outOfStockProducts)}">Các mặt hàng đang bán đều còn tồn kho.</p>
+            <ul class="stock-list" th:unless="${#lists.isEmpty(dashboard.outOfStockProducts)}"><li th:each="product : ${dashboard.outOfStockProducts}"><span th:text="${product.name}"></span><span class="badge badge-out">Hết hàng</span></li></ul>
+        </section>
+    </div>
+</main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
+</body>
+</html>

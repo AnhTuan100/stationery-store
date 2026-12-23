@@ -10,14 +10,16 @@
 <header class="site-header" th:fragment="header(active)">
     <a class="skip-link" href="#main">Đến nội dung chính</a>
     <div class="header-inner">
-        <a class="brand" th:href="@{/inventory}"><span class="brand-mark" aria-hidden="true">vp.</span><span>Văn phòng phẩm<small>Quản lý cửa hàng</small></span></a>
-        <div class="account-menu"><span class="username" th:text="${signedInUsername}">manager</span><form th:action="@{/logout}" method="post"><button class="button button-quiet" type="submit">Đăng xuất</button></form></div>
+        <a class="brand" th:href="@{/dashboard}"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M12 8h4M12 12h4"/></svg></span><span>Văn phòng phẩm</span></a>
+        <nav class="main-nav" aria-label="Chức năng cửa hàng">
+            <a th:href="@{/dashboard}" th:attr="aria-current=${active == 'dashboard' ? 'page' : null}">Tổng quan</a>
+            <a th:href="@{/cart}" th:attr="aria-current=${active == 'cart' ? 'page' : null}">Bán hàng</a>
+            <a th:href="@{/products}" th:attr="aria-current=${active == 'products' ? 'page' : null}">Sản phẩm</a>
+            <a th:href="@{/inventory}" th:attr="aria-current=${active == 'inventory' || active == 'history' ? 'page' : null}">Kho hàng</a>
+            <a th:href="@{/orders}" th:attr="aria-current=${active == 'orders' ? 'page' : null}">Đơn hàng</a>
+        </nav>
+        <div class="account-menu"><div class="account-identity"><span class="username" th:text="${signedInUsername}">manager</span><small th:text="${signedInRole}"></small></div><form th:action="@{/logout}" method="post"><button class="button button-quiet" type="submit">Đăng xuất</button></form></div>
     </div>
-    <nav class="main-nav" aria-label="Chức năng cửa hàng">
-        <a th:href="@{/products}" th:attr="aria-current=${active == 'products' ? 'page' : null}">Sản phẩm</a>
-        <a th:href="@{/inventory}" th:attr="aria-current=${active == 'inventory' ? 'page' : null}">Tồn kho &amp; nhập hàng</a>
-        <a th:href="@{/inventory/history}" th:attr="aria-current=${active == 'history' ? 'page' : null}">Lịch sử nhập hàng</a>
-    </nav>
 </header>
 <footer class="site-footer" th:fragment="footer">Văn phòng phẩm <span>Hệ thống quản lý cửa hàng</span></footer>
 </body>

@@ -4,13 +4,9 @@
 <body>
 <header th:replace="~{fragments/store :: header('inventory')}"></header>
 <main id="main" class="page">
-    <div class="page-heading"><div><h1>Tồn kho &amp; nhập hàng</h1><p>Theo dõi số lượng và ghi nhận hàng về cửa hàng.</p></div><a class="button" th:href="@{/inventory/history}">Xem lịch sử nhập</a></div>
+    <div class="page-heading inventory-heading"><div><h1>Tồn kho &amp; nhập hàng</h1><div class="inventory-summary"><span><strong th:text="${#lists.size(inventoryItems)}">0</strong> mặt hàng</span><span><strong th:text="${outOfStockCount}">0</strong> hết hàng</span></div></div><a class="button" th:href="@{/inventory/history}">Lịch sử nhập hàng</a></div>
     <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
     <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
-    <div class="stats">
-        <div class="stat"><div class="stat-label">Mặt hàng trong kho</div><div class="stat-value" th:text="${#lists.size(inventoryItems)}">0</div></div>
-        <div class="stat"><div class="stat-label">Đã hết hàng</div><div class="stat-value" th:text="${outOfStockCount}">0</div></div>
-    </div>
     <section class="panel" th:if="${canImportStock}" aria-labelledby="import-title">
         <div class="section-heading"><div><h2 id="import-title">Nhập hàng</h2><p>Chọn sản phẩm và số lượng thực nhận.</p></div></div>
         <form th:action="@{/inventory/import}" th:object="${importForm}" method="post" novalidate>
