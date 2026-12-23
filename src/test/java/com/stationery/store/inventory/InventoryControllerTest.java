@@ -151,6 +151,29 @@ class InventoryControllerTest {
     }
 
     @Test
+    void importStock_preservesDecimalInputAndResolvesReadableFieldError() throws Exception {
+        var response = mockMvc.perform(post("/inventory/import")
+                        .param("productId", notebook.getId().toString())
+                        .param("quantity", "1.5")
+                        .param("note", "Nhập bổ sung"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/inventory"))
+                .andReturn();
+
+        var errors = (org.springframework.validation.BindingResult) response.getFlashMap()
+                .get("org.springframework.validation.BindingResult.importForm");
+        var error = errors.getFieldError("quantity");
+        org.assertj.core.api.Assertions.assertThat(error).isNotNull();
+        org.assertj.core.api.Assertions.assertThat(error.getRejectedValue()).isEqualTo("1.5");
+        var messages = new org.springframework.context.support.ResourceBundleMessageSource();
+        messages.setBasename("messages");
+        messages.setDefaultEncoding("UTF-8");
+        org.assertj.core.api.Assertions.assertThat(messages.getMessage(error, java.util.Locale.forLanguageTag("vi")))
+                .isEqualTo("Số lượng nhập phải là số nguyên dương, không nhập chữ hoặc số thập phân.");
+        verify(inventoryService, never()).importStock(any(), anyLong(), any(), any());
+    }
+
+    @Test
     void importStock_redirectsWithErrorMessage_whenProductDoesNotExist() throws Exception {
         when(catalog.findById(notebook.getId())).thenReturn(Optional.empty());
 
