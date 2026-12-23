@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div class="table-scroll" th:fragment="records(rows)">
+    <table>
+        <thead><tr><th scope="col">Thời gian</th><th scope="col">Sản phẩm</th><th scope="col" class="num">SL nhập</th><th scope="col" class="num">Tồn trước → sau</th><th scope="col">Người nhập</th><th scope="col">Ghi chú</th></tr></thead>
+        <tbody>
+            <tr th:if="${#lists.isEmpty(rows)}"><td colspan="6" class="empty">Chưa có lần nhập hàng nào phù hợp.</td></tr>
+            <tr th:each="record : ${rows}">
+                <td class="date-cell" th:text="${#temporals.format(record.importedAt, 'dd/MM/yyyy HH:mm')}"></td>
+                <td class="product-name" th:text="${record.productName}"></td>
+                <td class="num" th:text="'+' + ${#numbers.formatDecimal(record.quantityAdded, 0, 'POINT', 0, 'COMMA')}"></td>
+                <td class="num" th:text="${#numbers.formatDecimal(record.stockBefore, 0, 'POINT', 0, 'COMMA')} + ' → ' + ${#numbers.formatDecimal(record.stockAfter, 0, 'POINT', 0, 'COMMA')}"></td>
+                <td th:text="${record.importedBy}"></td>
+                <td class="note-cell" th:text="${record.note == null || record.note.isBlank() ? '—' : record.note}"></td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

@@ -1,61 +1,31 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Sản phẩm - Cửa hàng văn phòng phẩm</title>
-    <style>
-        body { font-family: system-ui, sans-serif; background: #f5f7fb; color: #1f2937; margin: 0; }
-        main { max-width: 1120px; margin: auto; padding: 24px; }
-        header, form.search { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-        header { justify-content: space-between; }
-        a, button { padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1; background: white; color: #1d4ed8; text-decoration: none; cursor: pointer; }
-        input { padding: 9px; border: 1px solid #cbd5e1; border-radius: 6px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 20px; background: white; }
-        th, td { padding: 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
-        .muted { color: #64748b; }
-        .notice { padding: 10px; background: #dcfce7; }
-    </style>
-</head>
+<head th:replace="~{fragments/store :: head('Danh mục sản phẩm')}"></head>
 <body>
-<main>
-    <header>
-        <h1>Danh mục sản phẩm</h1>
-        <nav>
-            <a th:href="@{/inventory}">Tồn kho</a>
-            <a th:if="${canManage}" th:href="@{/products/new}">Thêm sản phẩm</a>
-            <form th:action="@{/logout}" method="post" style="display:inline"><button type="submit">Đăng xuất</button></form>
-        </nav>
-    </header>
-    <p class="notice" th:if="${message}" th:text="${message}"></p>
-    <form class="search" th:action="@{/products}" method="get">
-        <label for="q">Tìm theo tên hoặc mã:</label>
-        <input id="q" name="q" th:value="${query}">
-        <button type="submit">Tìm</button>
+<header th:replace="~{fragments/store :: header('products')}"></header>
+<main id="main" class="page">
+    <div class="page-heading"><div><h1>Danh mục sản phẩm</h1><p>Thông tin và giá bán các mặt hàng của cửa hàng.</p></div><a class="button button-primary" th:if="${canManage}" th:href="@{/products/new}">Thêm sản phẩm</a></div>
+    <p class="notice notice-success" role="status" th:if="${message}" th:text="${message}"></p>
+    <form class="toolbar" th:action="@{/products}" method="get">
+        <div class="field"><label for="q">Tìm sản phẩm</label><input id="q" name="q" th:value="${query}" placeholder="Nhập tên hoặc mã sản phẩm"></div>
+        <button class="button button-primary" type="submit">Tìm kiếm</button>
+        <a class="button" th:if="${query != ''}" th:href="@{/products}">Xóa tìm kiếm</a>
     </form>
-    <table>
-        <thead><tr><th>Mã</th><th>Tên</th><th>Danh mục</th><th>Thương hiệu</th><th>Đơn vị</th><th>Giá (VND)</th><th>Trạng thái</th><th>Quản lý</th></tr></thead>
+    <section class="panel panel-table" aria-label="Danh sách sản phẩm"><div class="table-scroll"><table>
+        <thead><tr><th scope="col">Sản phẩm</th><th scope="col">Danh mục</th><th scope="col">Thương hiệu</th><th scope="col">Đơn vị</th><th scope="col" class="num">Giá bán</th><th scope="col">Trạng thái</th><th scope="col" th:if="${canManage}">Thao tác</th></tr></thead>
         <tbody>
-            <tr th:if="${#lists.isEmpty(products)}"><td colspan="8">Không tìm thấy sản phẩm.</td></tr>
+            <tr th:if="${#lists.isEmpty(products)}"><td th:colspan="${canManage ? 7 : 6}" class="empty">Không tìm thấy sản phẩm. Hãy thử tên hoặc mã khác.</td></tr>
             <tr th:each="entry : ${products}">
-                <td class="muted" th:text="${entry.product.id}"></td>
-                <td th:text="${entry.product.name}"></td>
-                <td th:text="${entry.product.categories.stream().findFirst().orElse('-')}"></td>
-                <td th:text="${entry.details != null ? entry.details.brand : '-'}"></td>
-                <td th:text="${entry.details != null ? entry.details.unit : '-'}"></td>
-                <td th:text="${entry.product.price}"></td>
-                <td th:text="${entry.details != null && entry.details.active ? 'Đang bán' : 'Ngừng bán'}"></td>
-                <td th:if="${canManage}">
-                    <a th:href="@{/products/{id}/edit(id=${entry.product.id})}">Sửa</a>
-                    <form th:if="${entry.details != null && entry.details.active}"
-                          th:action="@{/products/{id}/discontinue(id=${entry.product.id})}" method="post" style="display:inline">
-                        <button type="submit">Ngừng bán</button>
-                    </form>
-                </td>
-                <td th:unless="${canManage}">—</td>
+                <td class="product-name"><span th:text="${entry.product.name}"></span><span class="product-code" th:title="${entry.product.id}" th:text="'Mã: ' + ${#strings.substring(entry.product.id.toString(), 0, 8)}"></span></td>
+                <td th:text="${entry.product.categories.stream().findFirst().orElse('—')}"></td>
+                <td th:text="${entry.details.brand}"></td><td th:text="${entry.details.unit}"></td>
+                <td class="num" th:text="${#numbers.formatDecimal(entry.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'"></td>
+                <td><span class="badge" th:classappend="${entry.details.active ? '' : 'badge-out'}" th:text="${entry.details.active ? 'Đang bán' : 'Ngừng bán'}"></span></td>
+                <td th:if="${canManage}"><div class="actions"><a class="button button-small" th:href="@{/products/{id}/edit(id=${entry.product.id})}">Sửa</a><form th:if="${entry.details.active}" th:action="@{/products/{id}/discontinue(id=${entry.product.id})}" method="post"><button class="button button-small button-danger" type="submit">Ngừng bán</button></form></div></td>
             </tr>
         </tbody>
-    </table>
+    </table></div></section>
 </main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
 </body>
 </html>

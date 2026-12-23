@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' | Văn phòng phẩm'">Văn phòng phẩm</title>
+    <link rel="stylesheet" th:href="@{/css/store.css}">
+</head>
+<body>
+<header class="site-header" th:fragment="header(active)">
+    <a class="skip-link" href="#main">Đến nội dung chính</a>
+    <div class="header-inner">
+        <a class="brand" th:href="@{/inventory}"><span class="brand-mark" aria-hidden="true">vp.</span><span>Văn phòng phẩm<small>Quản lý cửa hàng</small></span></a>
+        <div class="account-menu"><span class="username" th:text="${signedInUsername}">manager</span><form th:action="@{/logout}" method="post"><button class="button button-quiet" type="submit">Đăng xuất</button></form></div>
+    </div>
+    <nav class="main-nav" aria-label="Chức năng cửa hàng">
+        <a th:href="@{/products}" th:attr="aria-current=${active == 'products' ? 'page' : null}">Sản phẩm</a>
+        <a th:href="@{/inventory}" th:attr="aria-current=${active == 'inventory' ? 'page' : null}">Tồn kho &amp; nhập hàng</a>
+        <a th:href="@{/inventory/history}" th:attr="aria-current=${active == 'history' ? 'page' : null}">Lịch sử nhập hàng</a>
+    </nav>
+</header>
+<footer class="site-footer" th:fragment="footer">Văn phòng phẩm <span>Hệ thống quản lý cửa hàng</span></footer>
+</body>
+</html>
