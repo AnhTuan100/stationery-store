@@ -23,4 +23,10 @@ public class StoreViewAdvice {
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_MANAGER"))
                 ? "Quản lý" : "Nhân viên";
     }
+
+    @ModelAttribute("canViewReports")
+    public boolean canViewReports(Authentication authentication) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_MANAGER"));
+    }
 }

@@ -10,7 +10,7 @@
     </div>
     <section class="dashboard-metrics" aria-label="Số liệu hôm nay">
         <div class="metric"><span th:text="${dashboard.manager ? 'Đơn hoàn tất hôm nay' : 'Đơn của bạn hôm nay'}"></span><strong data-metric="orders" th:text="${dashboard.ordersToday}">0</strong><a th:href="@{/orders}">Xem đơn hàng</a></div>
-        <div class="metric"><span th:text="${dashboard.manager ? 'Tổng bán hôm nay' : 'Tổng bán của bạn'}"></span><strong data-metric="sales" th:text="${#numbers.formatDecimal(dashboard.salesToday.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</strong><small>Đơn đã hoàn tất</small></div>
+        <div class="metric"><span th:text="${dashboard.manager ? 'Tổng bán hôm nay' : 'Tổng bán của bạn'}"></span><strong data-metric="sales" th:text="${#numbers.formatDecimal(dashboard.salesToday.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</strong><a th:if="${dashboard.manager}" th:href="@{/reports/revenue}">Thống kê doanh thu</a><small th:unless="${dashboard.manager}">Đơn đã hoàn tất</small></div>
         <div class="metric"><span>Sản phẩm đang bán</span><strong data-metric="products" th:text="${dashboard.activeProducts}">0</strong><a th:href="@{/products}">Xem danh mục</a></div>
         <div class="metric"><span>Mặt hàng hết tồn</span><strong data-metric="stock" th:text="${dashboard.outOfStockCount}">0</strong><a th:href="@{/inventory}">Kiểm tra kho</a></div>
     </section>

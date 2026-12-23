@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/store :: head('Thống kê doanh thu')}"></head>
+<body>
+<header th:replace="~{fragments/store :: header('reports')}"></header>
+<main id="main" class="page">
+    <div class="page-heading"><div><h1>Thống kê doanh thu</h1><p>Chỉ tính đơn hoàn tất, theo ngày lập đơn.</p></div><a class="button" th:href="@{/dashboard}">Về tổng quan</a></div>
+    <div class="report-tabs" role="group" aria-label="Cách thống kê"><a th:href="@{/reports/revenue(group='day')}" th:attr="aria-current=${group == 'day' ? 'page' : null}">Theo ngày</a><a th:href="@{/reports/revenue(group='month')}" th:attr="aria-current=${group == 'month' ? 'page' : null}">Theo tháng</a></div>
+    <p class="notice notice-error" th:if="${errorMessage}" th:text="${errorMessage}" role="alert"></p>
+    <form class="toolbar report-filter" th:action="@{/reports/revenue}" method="get" novalidate>
+        <input type="hidden" name="group" th:value="${group}">
+        <div class="field"><label for="period" th:text="${group == 'day' ? 'Tháng thống kê' : 'Năm thống kê'}"></label><input id="period" name="period" th:type="${group == 'day' ? 'month' : 'text'}" th:value="${period}" th:attr="inputmode=${group == 'month' ? 'numeric' : null},aria-invalid=${periodError != null}" required aria-describedby="period-error"><p id="period-error" class="field-error" th:text="${periodError}" role="status"></p></div>
+        <div class="filter-action"><button class="button button-primary" type="submit">Xem thống kê</button></div>
+    </form>
+    <th:block th:if="${report != null}">
+        <section class="report-summary" aria-label="Tổng số liệu trong kỳ"><div><span>Doanh thu trong kỳ</span><strong data-report="total" th:text="${#numbers.formatDecimal(report.total.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'"></strong></div><div><span>Đơn hoàn tất</span><strong data-report="orders" th:text="${report.orderCount}"></strong></div></section>
+        <p class="muted" th:if="${report.orderCount == 0}">Không có đơn hoàn tất trong kỳ đã chọn.</p>
+        <section class="panel panel-table" aria-label="Doanh thu theo kỳ"><div class="table-scroll"><table><thead><tr><th scope="col" th:text="${group == 'day' ? 'Ngày' : 'Tháng'}"></th><th scope="col" class="num">Đơn hoàn tất</th><th scope="col" class="num">Doanh thu</th></tr></thead><tbody>
+            <tr th:each="bucket : ${report.buckets}"><td th:text="${#temporals.format(bucket.date, group == 'day' ? 'dd/MM/yyyy' : 'MM/yyyy')}"></td><td class="num" th:text="${bucket.orderCount}"></td><td class="num" th:text="${#numbers.formatDecimal(bucket.revenue.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'"></td></tr>
+        </tbody><tfoot><tr class="report-total"><td>Tổng cộng</td><td class="num" th:text="${report.orderCount}"></td><td class="num" th:text="${#numbers.formatDecimal(report.total.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'"></td></tr></tfoot></table></div></section>
+    </th:block>
+</main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
+</body>
+</html>
