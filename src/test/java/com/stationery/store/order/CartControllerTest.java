@@ -148,7 +148,7 @@ class CartControllerTest {
                         .sessionAttr("cart", cart)
                         .param("paymentMethodCode", CashPaymentStrategy.CODE))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/cart"))
+                .andExpect(redirectedUrl("/cart/view"))
                 .andExpect(flash().attributeExists("errorMessage"));
 
         verify(cartService, never()).clear(any());
