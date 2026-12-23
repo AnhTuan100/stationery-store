@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/store :: head('Giỏ hàng & thanh toán')}"></head>
+<body>
+<header th:replace="~{fragments/store :: header('cart')}"></header>
+<main id="main" class="page">
+    <div class="breadcrumb"><a th:href="@{/cart}">Bán hàng</a> / Giỏ hàng</div>
+    <div class="page-heading">
+        <div>
+            <h1>Giỏ hàng &amp; thanh toán</h1>
+            <p>Kiểm tra số lượng sản phẩm, tổng tiền phía máy chủ và xác nhận thanh toán mô phỏng.</p>
+        </div>
+        <div class="actions">
+            <a class="button" th:href="@{/cart}">← Tiếp tục chọn sản phẩm</a>
+        </div>
+    </div>
+
+    <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+    <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+
+    <section class="panel panel-table" aria-labelledby="cart-title">
+        <div class="section-heading">
+            <div>
+                <h2 id="cart-title">Sản phẩm trong giỏ (<span th:text="${cartItemCount}">0</span>)</h2>
+                <p>Thành tiền và tổng cộng được tính toán trực tiếp ở phía máy chủ.</p>
+            </div>
+        </div>
+        <div class="table-scroll">
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">Sản phẩm</th>
+                    <th scope="col" class="num">Đơn giá</th>
+                    <th scope="col">Số lượng</th>
+                    <th scope="col" class="num">Thành tiền</th>
+                    <th scope="col">Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(cartItems)}">
+                    <td colspan="5" class="empty">
+                        Giỏ hàng đang trống. <a th:href="@{/cart}">Quay lại trang Bán hàng</a> để thêm sản phẩm.
+                    </td>
+                </tr>
+                <tr th:each="item : ${cartItems}">
+                    <td class="product-name" th:text="${item.product.name}">Tên sản phẩm</td>
+                    <td class="num" th:text="${#numbers.formatDecimal(item.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</td>
+                    <td>
+                        <form class="actions" th:action="@{/cart/items/{id}/update(id=${item.id})}" method="post">
+                            <input type="number" name="quantity" min="1" step="1" style="width: 86px;"
+                                   th:value="${item.quantity.amount.longValue()}" required aria-label="Số lượng">
+                            <button type="submit" class="button button-small">Cập nhật</button>
+                        </form>
+                    </td>
+                    <td class="num" th:text="${#numbers.formatDecimal(item.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</td>
+                    <td>
+                        <form th:action="@{/cart/items/{id}/remove(id=${item.id})}" method="post">
+                            <button type="submit" class="button button-small button-danger">Xóa</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div style="padding: 18px 24px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;">
+            <div>
+                <span class="muted">Tổng tiền thanh toán: </span>
+                <strong style="font-size: 20px; color: var(--accent); margin-left: 6px; font-variant-numeric: tabular-nums;"
+                        th:text="${#numbers.formatDecimal(cartTotal.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</strong>
+            </div>
+            <form class="actions" th:if="${!#lists.isEmpty(cartItems)}" th:action="@{/cart/checkout}" method="post">
+                <label for="paymentMethodCode" class="muted" style="font-weight: 600;">Thanh toán mô phỏng:</label>
+                <select id="paymentMethodCode" name="paymentMethodCode" style="width: auto; min-width: 220px;" required>
+                    <option th:each="strategy : ${paymentStrategies}"
+                            th:value="${strategy.code}"
+                            th:text="${strategy.displayName}">Tiền mặt</option>
+                </select>
+                <button type="submit" class="button button-primary">Xác nhận bán hàng</button>
+            </form>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
+</body>
+</html>

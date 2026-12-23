@@ -1,161 +1,87 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bán hàng &amp; Giỏ hàng - Cửa hàng văn phòng phẩm</title>
-    <style>
-        :root {
-            --bg: #f5f7fb; --surface: #ffffff; --border: #dfe4ee;
-            --text: #1f2937; --muted: #6b7280; --primary: #1d4ed8; --primary-hover: #1e40af;
-            --success-bg: #ecfdf5; --success-text: #065f46;
-            --danger-bg: #fef2f2; --danger-text: #991b1b;
-        }
-        * { box-sizing: border-box; }
-        body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
-        .container { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
-        .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
-        .header h1 { margin: 0; font-size: 1.5rem; }
-        .nav-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-        .btn { display: inline-block; padding: 8px 13px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); text-decoration: none; font-size: 0.9rem; font-weight: 500; cursor: pointer; }
-        .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
-        .btn-primary:hover { background: var(--primary-hover); }
-        .btn-danger { background: var(--danger-bg); border-color: #fecaca; color: var(--danger-text); }
-        .alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; border: 1px solid transparent; }
-        .alert-success { background: var(--success-bg); color: var(--success-text); border-color: #a7f3d0; }
-        .alert-danger { background: var(--danger-bg); color: var(--danger-text); border-color: #fecaca; }
-        .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; margin-bottom: 20px; }
-        .card h2 { margin: 0 0 14px; font-size: 1.15rem; }
-        .inline-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-        input, select { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.92rem; background: #fff; }
-        input[type="number"] { width: 82px; }
-        table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
-        th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); }
-        th { background: #f9fafb; font-weight: 600; color: var(--muted); font-size: 0.82rem; text-transform: uppercase; }
-        .num { text-align: right; font-variant-numeric: tabular-nums; }
-        .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
-        .badge-ok { background: var(--success-bg); color: var(--success-text); }
-        .badge-out { background: var(--danger-bg); color: var(--danger-text); }
-        .checkout-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
-        .total { font-size: 1.25rem; font-weight: 700; color: var(--primary); }
-        .empty { color: var(--muted); text-align: center; padding: 18px; }
-    </style>
-</head>
+<head th:replace="~{fragments/store :: head('Bán hàng')}"></head>
 <body>
-<div class="container">
-    <div class="header">
-        <h1>Bán hàng &amp; Giỏ hàng</h1>
-        <div class="nav-links">
-            <a class="btn" th:href="@{/products}">Sản phẩm</a>
-            <a class="btn" th:href="@{/inventory}">Tồn kho</a>
-            <a class="btn btn-primary" th:href="@{/cart}">Bán hàng</a>
-            <a class="btn" th:href="@{/orders}">Đơn hàng</a>
-            <form th:action="@{/logout}" method="post" style="display:inline">
-                <button class="btn" type="submit">Đăng xuất</button>
-            </form>
+<header th:replace="~{fragments/store :: header('cart')}"></header>
+<main id="main" class="page">
+    <div class="page-heading">
+        <div>
+            <h1>Bán hàng</h1>
+            <p>Tìm kiếm và chọn sản phẩm đang kinh doanh để thêm vào giỏ hàng.</p>
+        </div>
+        <div class="actions">
+            <a class="button" th:href="@{/orders}">Lịch sử đơn hàng</a>
+            <a class="button button-primary" th:href="@{/cart/view}">
+                Giỏ hàng (<span th:text="${cartItemCount}">0</span>) ·
+                <span th:text="${#numbers.formatDecimal(cartTotal.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</span>
+            </a>
         </div>
     </div>
 
-    <div class="alert alert-success" th:if="${successMessage}" th:text="${successMessage}"></div>
-    <div class="alert alert-danger" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+    <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+    <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
 
-    <section class="card">
-        <h2>Giỏ hàng hiện tại</h2>
-        <table>
-            <thead>
-            <tr>
-                <th>Sản phẩm</th>
-                <th class="num">Đơn giá</th>
-                <th>Số lượng</th>
-                <th class="num">Thành tiền</th>
-                <th>Thao tác</th>
-            </tr>
-            </thead>
-            <tbody>
-            <tr th:if="${#lists.isEmpty(cartItems)}">
-                <td colspan="5" class="empty">Giỏ hàng đang trống. Chọn sản phẩm bên dưới để thêm vào giỏ.</td>
-            </tr>
-            <tr th:each="item : ${cartItems}">
-                <td th:text="${item.product.name}">Tên sản phẩm</td>
-                <td class="num" th:text="${#numbers.formatInteger(item.product.price.number.longValue(), 1, 'POINT')} + ' ₫'">0 ₫</td>
-                <td>
-                    <form class="inline-form" th:action="@{/cart/items/{id}/update(id=${item.id})}" method="post">
-                        <input type="number" name="quantity" min="1" step="1"
-                               th:value="${item.quantity.amount.longValue()}" required>
-                        <button type="submit" class="btn">Cập nhật</button>
-                    </form>
-                </td>
-                <td class="num" th:text="${#numbers.formatInteger(item.price.number.longValue(), 1, 'POINT')} + ' ₫'">0 ₫</td>
-                <td>
-                    <form th:action="@{/cart/items/{id}/remove(id=${item.id})}" method="post">
-                        <button type="submit" class="btn btn-danger">Xóa</button>
-                    </form>
-                </td>
-            </tr>
-            </tbody>
-        </table>
+    <form class="toolbar" th:action="@{/cart}" method="get">
+        <div class="field">
+            <label for="q">Tìm sản phẩm đang kinh doanh</label>
+            <input id="q" name="q" th:value="${query}" placeholder="Nhập tên hoặc mã sản phẩm">
+        </div>
+        <button type="submit" class="button button-primary">Tìm kiếm</button>
+        <a class="button" th:if="${query != ''}" th:href="@{/cart}">Xóa tìm kiếm</a>
+    </form>
 
-        <div class="checkout-bar">
+    <section class="panel panel-table" aria-labelledby="catalog-title">
+        <div class="section-heading">
             <div>
-                <span>Tổng tiền: </span>
-                <span class="total" th:text="${#numbers.formatInteger(cartTotal.number.longValue(), 1, 'POINT')} + ' ₫'">0 ₫</span>
+                <h2 id="catalog-title">Danh sách sản phẩm có thể bán</h2>
+                <p>Chỉ hiển thị các mặt hàng đang kinh doanh.</p>
             </div>
-            <form class="inline-form" th:if="${!#lists.isEmpty(cartItems)}" th:action="@{/cart/checkout}" method="post">
-                <label for="paymentMethodCode"><strong>Thanh toán mô phỏng:</strong></label>
-                <select id="paymentMethodCode" name="paymentMethodCode" required>
-                    <option th:each="strategy : ${paymentStrategies}"
-                            th:value="${strategy.code}"
-                            th:text="${strategy.displayName}">Tiền mặt</option>
-                </select>
-                <button type="submit" class="btn btn-primary">Xác nhận bán hàng</button>
-            </form>
+            <a class="text-link" th:href="@{/inventory}">Xem kho hàng</a>
+        </div>
+        <div class="table-scroll">
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">Sản phẩm</th>
+                    <th scope="col">Thương hiệu</th>
+                    <th scope="col">Đơn vị</th>
+                    <th scope="col" class="num">Đơn giá</th>
+                    <th scope="col" class="num">Tồn kho</th>
+                    <th scope="col">Thêm vào giỏ</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(products)}">
+                    <td colspan="6" class="empty">Không có sản phẩm đang kinh doanh nào phù hợp.</td>
+                </tr>
+                <tr th:each="entry : ${products}"
+                    th:with="stock=${stockByProductId[entry.product.id.toString()] != null ? stockByProductId[entry.product.id.toString()] : 0}">
+                    <td class="product-name">
+                        <span th:text="${entry.product.name}">Tên sản phẩm</span>
+                        <span class="product-code" th:title="${entry.product.id}"
+                              th:text="'Mã: ' + ${#strings.substring(entry.product.id.toString(), 0, 8)}"></span>
+                    </td>
+                    <td th:text="${entry.details != null ? entry.details.brand : '—'}">—</td>
+                    <td th:text="${entry.details != null ? entry.details.unit : '—'}">—</td>
+                    <td class="num" th:text="${#numbers.formatDecimal(entry.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</td>
+                    <td class="num">
+                        <span class="badge" th:if="${stock > 0}"
+                              th:text="${#numbers.formatDecimal(stock, 0, 'POINT', 0, 'COMMA')}">0</span>
+                        <span class="badge badge-out" th:unless="${stock > 0}">Hết hàng (0)</span>
+                    </td>
+                    <td>
+                        <form class="actions" th:action="@{/cart/items}" method="post">
+                            <input type="hidden" name="productId" th:value="${entry.product.id}">
+                            <input type="number" name="quantity" value="1" min="1" step="1" style="width: 78px;" required aria-label="Số lượng mua">
+                            <button type="submit" class="button button-small button-primary">Thêm</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
         </div>
     </section>
-
-    <section class="card">
-        <h2>Chọn sản phẩm đang kinh doanh</h2>
-        <form class="inline-form" th:action="@{/cart}" method="get" style="margin-bottom: 14px;">
-            <label for="q">Tìm theo tên hoặc mã:</label>
-            <input id="q" name="q" th:value="${query}" placeholder="Nhập tên hoặc mã sản phẩm...">
-            <button type="submit" class="btn">Tìm</button>
-        </form>
-
-        <table>
-            <thead>
-            <tr>
-                <th>Tên sản phẩm</th>
-                <th>Thương hiệu</th>
-                <th>Đơn vị</th>
-                <th class="num">Đơn giá</th>
-                <th class="num">Tồn kho</th>
-                <th>Thêm vào giỏ</th>
-            </tr>
-            </thead>
-            <tbody>
-            <tr th:if="${#lists.isEmpty(products)}">
-                <td colspan="6" class="empty">Không có sản phẩm đang kinh doanh nào phù hợp.</td>
-            </tr>
-            <tr th:each="entry : ${products}"
-                th:with="stock=${stockByProductId[entry.product.id.toString()] != null ? stockByProductId[entry.product.id.toString()] : 0}">
-                <td th:text="${entry.product.name}">Tên sản phẩm</td>
-                <td th:text="${entry.details != null ? entry.details.brand : '-'}">-</td>
-                <td th:text="${entry.details != null ? entry.details.unit : '-'}">-</td>
-                <td class="num" th:text="${#numbers.formatInteger(entry.product.price.number.longValue(), 1, 'POINT')} + ' ₫'">0 ₫</td>
-                <td class="num">
-                    <span class="badge badge-ok" th:if="${stock > 0}" th:text="${stock}">0</span>
-                    <span class="badge badge-out" th:unless="${stock > 0}">Hết hàng (0)</span>
-                </td>
-                <td>
-                    <form class="inline-form" th:action="@{/cart/items}" method="post">
-                        <input type="hidden" name="productId" th:value="${entry.product.id}">
-                        <input type="number" name="quantity" value="1" min="1" step="1" required>
-                        <button type="submit" class="btn btn-primary">Thêm</button>
-                    </form>
-                </td>
-            </tr>
-            </tbody>
-        </table>
-    </section>
-</div>
+</main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
 </body>
 </html>
