@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chi tiết đơn hàng - Cửa hàng văn phòng phẩm</title>
+    <style>
+        :root {
+            --bg: #f5f7fb; --surface: #ffffff; --border: #dfe4ee;
+            --text: #1f2937; --muted: #6b7280; --primary: #1d4ed8;
+            --success-bg: #ecfdf5; --success-text: #065f46;
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+        .container { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+        .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+        .header h1 { margin: 0; font-size: 1.5rem; }
+        .nav-links { display: flex; flex-wrap: wrap; gap: 8px; }
+        .btn { display: inline-block; padding: 8px 13px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); text-decoration: none; font-size: 0.9rem; font-weight: 500; cursor: pointer; }
+        .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .alert-success { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; background: var(--success-bg); color: var(--success-text); border: 1px solid #a7f3d0; }
+        .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; margin-bottom: 18px; }
+        .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+        .meta-label { color: var(--muted); font-size: 0.84rem; }
+        .meta-value { font-weight: 600; margin-top: 2px; word-break: break-all; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background: #f9fafb; font-weight: 600; color: var(--muted); font-size: 0.82rem; text-transform: uppercase; }
+        .num { text-align: right; font-variant-numeric: tabular-nums; }
+        .total-row { font-size: 1.1rem; font-weight: 700; color: var(--primary); }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>Chi tiết đơn hàng</h1>
+        <div class="nav-links">
+            <a class="btn" th:href="@{/orders}">← Lịch sử đơn hàng</a>
+            <a class="btn btn-primary" th:href="@{/cart}">+ Bán hàng mới</a>
+        </div>
+    </div>
+
+    <div class="alert-success" th:if="${successMessage}" th:text="${successMessage}"></div>
+
+    <section class="card">
+        <div class="meta">
+            <div>
+                <div class="meta-label">Mã đơn hàng</div>
+                <div class="meta-value" th:text="${order.id}">id</div>
+            </div>
+            <div>
+                <div class="meta-label">Thời gian lập</div>
+                <div class="meta-value" th:text="${order.dateCreated != null ? #temporals.format(order.dateCreated, 'dd/MM/yyyy HH:mm') : '-'}">-</div>
+            </div>
+            <div>
+                <div class="meta-label">Nhân viên bán hàng</div>
+                <div class="meta-value" th:text="${cashierName}">staff</div>
+            </div>
+            <div>
+                <div class="meta-label">Phương thức thanh toán</div>
+                <div class="meta-value" th:text="${paymentLabel}">Tiền mặt</div>
+            </div>
+            <div>
+                <div class="meta-label">Trạng thái</div>
+                <div class="meta-value" th:text="${statusLabel}">Hoàn tất</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card">
+        <table>
+            <thead>
+            <tr>
+                <th>Sản phẩm</th>
+                <th class="num">Số lượng</th>
+                <th class="num">Đơn giá tại thời điểm bán</th>
+                <th class="num">Thành tiền</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="line : ${lines}">
+                <td th:text="${line.productName}">Tên sản phẩm</td>
+                <td class="num" th:text="${line.quantity}">1</td>
+                <td class="num" th:text="${#numbers.formatInteger(line.unitPrice.number.longValue(), 1, 'POINT')} + ' ₫'">0 ₫</td>
+                <td class="num" th:text="${#numbers.formatInteger(line.lineTotal.number.longValue(), 1, 'POINT')} + ' ₫'">0 ₫</td>
+            </tr>
+            </tbody>
+            <tfoot>
+            <tr class="total-row">
+                <td colspan="3" class="num">Tổng cộng</td>
+                <td class="num" th:text="${#numbers.formatInteger(order.total.number.longValue(), 1, 'POINT')} + ' ₫'">0 ₫</td>
+            </tr>
+            </tfoot>
+        </table>
+    </section>
+</div>
+</body>
+</html>
