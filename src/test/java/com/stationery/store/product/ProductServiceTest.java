@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import java.util.List;
 import org.javamoney.moneta.Money;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -65,11 +66,36 @@ class ProductServiceTest {
         Product pen = new Product("Bút bi Thiên Long", Money.of(5000, "VND"));
         Product notebook = new Product("Vở học sinh", Money.of(12000, "VND"));
         when(catalog.findAll()).thenReturn(Streamable.of(pen, notebook));
-        when(details.findById(pen.getId().toString())).thenReturn(Optional.of(
+        when(details.findAllById(any())).thenReturn(List.of(
                 new ProductDetails(pen.getId(), "Thiên Long", "cây")));
 
         assertThat(service.search("THIÊN LONG")).extracting(view -> view.product().getId())
                 .containsExactly(pen.getId());
+    }
+
+    @Test
+    void searchLoadsDetailsInOneBatchAndKeepsLegacyFallback() {
+        Product pen = new Product("Bút bi", Money.of(5000, "VND"));
+        Product notebook = new Product("Vở", Money.of(12000, "VND"));
+        when(catalog.findAll()).thenReturn(Streamable.of(pen, notebook));
+        when(details.findAllById(any())).thenReturn(List.of(
+                new ProductDetails(pen.getId(), "Thiên Long", "cây")));
+
+        var results = service.search("");
+
+        assertThat(results).extracting(view -> view.product().getId()).containsExactly(pen.getId(), notebook.getId());
+        assertThat(results.get(0).details().getBrand()).isEqualTo("Thiên Long");
+        assertThat(results.get(1).details().getBrand()).isEqualTo("Chưa cập nhật");
+        assertThat(results.get(1).details().isActive()).isTrue();
+        verify(details).findAllById(List.of(pen.getId().toString(), notebook.getId().toString()));
+        verify(details, never()).findById(any());
+    }
+
+    @Test
+    void emptySearchResultDoesNotQueryDetails() {
+        when(catalog.findAll()).thenReturn(Streamable.empty());
+        assertThat(service.search("không tồn tại")).isEmpty();
+        verify(details, never()).findAllById(any());
     }
 
     @Test
