@@ -437,6 +437,17 @@ tbody tr:hover{
     background:#f5eeee;
     color:#8b4a47
 }
+.badge-low{background:#f6f0e5;color:#795a2c}
+.alert-summary{margin-bottom:20px;flex-wrap:wrap}
+.report-tabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.report-tabs a{padding:8px 0 12px;text-decoration:none;color:var(--muted);border-bottom:2px solid transparent}
+.report-tabs a[aria-current=page]{color:var(--accent);border-color:var(--accent);font-weight:600}
+.report-filter{align-items:flex-start}
+.report-filter .filter-action{padding-top:27px}
+.report-summary{display:flex;flex-wrap:wrap;gap:36px;margin-bottom:24px}
+.report-summary span{display:block;font-size:13px;color:var(--muted)}
+.report-summary strong{display:block;margin-top:5px;font-size:26px;font-weight:650;font-variant-numeric:tabular-nums}
+.report-total td{font-weight:650;background:#f7f9fb}
 .empty{
     text-align:center;
     padding:36px 20px;

@@ -75,6 +75,8 @@ class DashboardSecurityTest {
     @EnableMethodSecurity
     static class Config {
         @Bean DashboardService dashboardService() { return mock(DashboardService.class); }
-        @Bean DashboardController dashboardController(DashboardService service) { return new DashboardController(service); }
+        @Bean DashboardController dashboardController(DashboardService service) {
+            return new DashboardController(service, mock(com.stationery.store.inventory.StockAlertService.class));
+        }
     }
 }

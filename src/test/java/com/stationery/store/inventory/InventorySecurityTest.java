@@ -41,6 +41,24 @@ class InventorySecurityTest {
     @Autowired
     private Catalog<Product> catalog;
 
+    @Autowired
+    private StockAlertController stockAlertController;
+
+    @Test
+    void managerAndStaffCanReadStockAlerts() {
+        for (String role : List.of("ROLE_MANAGER", "ROLE_STAFF")) {
+            authenticateAs("user", role);
+            assertThat(stockAlertController.list(new ConcurrentModel())).isEqualTo("inventory/alerts");
+        }
+    }
+
+    @Test
+    void otherRolesCannotReadStockAlerts() {
+        authenticateAs("other", "ROLE_OTHER");
+        assertThatThrownBy(() -> stockAlertController.list(new ConcurrentModel()))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
     @AfterEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();
@@ -113,6 +131,11 @@ class InventorySecurityTest {
     static class SecurityTestConfig {
 
         @Bean
+        StockAlertController stockAlertController() {
+            return new StockAlertController(mock(StockAlertService.class));
+        }
+
+        @Bean
         InventoryService inventoryService() {
             return mock(InventoryService.class);
         }
@@ -125,7 +148,7 @@ class InventorySecurityTest {
 
         @Bean
         InventoryController inventoryController(InventoryService inventoryService, Catalog<Product> catalog) {
-            return new InventoryController(inventoryService, catalog);
+            return new InventoryController(inventoryService, catalog, mock(StockAlertService.class));
         }
     }
 }

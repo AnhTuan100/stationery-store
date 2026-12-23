@@ -71,7 +71,7 @@ class InventoryControllerTest {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
 
-        InventoryController controller = new InventoryController(inventoryService, catalog);
+        InventoryController controller = new InventoryController(inventoryService, catalog, mock(StockAlertService.class));
         return MockMvcBuilders.standaloneSetup(controller)
                 .setValidator(validator)
                 .setCustomArgumentResolvers(new LoggedInUserResolver(loggedInUser))

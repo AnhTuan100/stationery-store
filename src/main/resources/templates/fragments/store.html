@@ -17,6 +17,7 @@
             <a th:href="@{/products}" th:attr="aria-current=${active == 'products' ? 'page' : null}">Sản phẩm</a>
             <a th:href="@{/inventory}" th:attr="aria-current=${active == 'inventory' || active == 'history' ? 'page' : null}">Kho hàng</a>
             <a th:href="@{/orders}" th:attr="aria-current=${active == 'orders' ? 'page' : null}">Đơn hàng</a>
+            <a th:if="${canViewReports}" th:href="@{/reports/revenue}" th:attr="aria-current=${active == 'reports' ? 'page' : null}">Doanh thu</a>
         </nav>
         <div class="account-menu"><div class="account-identity"><span class="username" th:text="${signedInUsername}">manager</span><small th:text="${signedInRole}"></small></div><form th:action="@{/logout}" method="post"><button class="button button-quiet" type="submit">Đăng xuất</button></form></div>
     </div>
