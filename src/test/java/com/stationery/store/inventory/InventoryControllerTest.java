@@ -21,6 +21,9 @@ import java.util.Optional;
 import org.javamoney.moneta.Money;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.dao.CannotAcquireLockException;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -173,6 +176,44 @@ class InventoryControllerTest {
                 .andExpect(model().attributeExists("importRecords", "products"));
 
         verify(inventoryService).findImportHistoryByProduct(notebook.getId());
+    }
+
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-3", "1.5", "", "9223372036854775808"})
+    void importStock_rejectsInvalidOrUnrepresentableQuantity(String quantity) throws Exception {
+        mockMvc.perform(post("/inventory/import")
+                        .param("productId", notebook.getId().toString())
+                        .param("quantity", quantity))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/inventory"))
+                .andExpect(flash().attributeExists("errorMessage", "importForm"));
+        verify(inventoryService, never()).importStock(any(), anyLong(), any(), any());
+    }
+
+    @Test
+    void importStock_rejectsMissingProductAndOverlongNote() throws Exception {
+        mockMvc.perform(post("/inventory/import").param("productId", " ").param("quantity", "1"))
+                .andExpect(flash().attributeExists("errorMessage"));
+        mockMvc.perform(post("/inventory/import")
+                        .param("productId", notebook.getId().toString())
+                        .param("quantity", "1").param("note", "x".repeat(501)))
+                .andExpect(flash().attributeExists("errorMessage"));
+        verify(inventoryService, never()).importStock(any(), anyLong(), any(), any());
+    }
+
+    @Test
+    void importStock_preservesFormAndExplainsLockContention() throws Exception {
+        when(catalog.findById(notebook.getId())).thenReturn(Optional.of(notebook));
+        when(inventoryService.importStock(notebook, 1L, "trang_manager", "test"))
+                .thenThrow(new CannotAcquireLockException("test lock timeout"));
+        mockMvc.perform(post("/inventory/import")
+                        .param("productId", notebook.getId().toString())
+                        .param("quantity", "1").param("note", "test"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/inventory"))
+                .andExpect(flash().attributeExists("errorMessage", "importForm"))
+                .andExpect(flash().attributeExists("errorMessage"));
     }
 
     private record LoggedInUserResolver(Optional<UserAccount> user) implements HandlerMethodArgumentResolver {
