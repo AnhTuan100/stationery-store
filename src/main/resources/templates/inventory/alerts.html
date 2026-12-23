@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/store :: head('Cảnh báo tồn kho')}"></head>
+<body>
+<header th:replace="~{fragments/store :: header('inventory')}"></header>
+<main id="main" class="page">
+    <div class="page-heading"><div><h1>Cảnh báo tồn kho</h1><p th:text="'Cảnh báo khi còn dưới ' + ${stockAlerts.threshold} + ' đơn vị. Không tính sản phẩm ngừng bán.'"></p></div><a class="button" th:href="@{/inventory}">Về kho hàng</a></div>
+    <div class="inventory-summary alert-summary"><span><strong th:text="${stockAlerts.lowStockCount}">0</strong> sắp hết hàng</span><span><strong th:text="${stockAlerts.outOfStockCount}">0</strong> hết hàng</span></div>
+    <section class="panel panel-table" aria-label="Sản phẩm cần bổ sung"><div class="table-scroll"><table>
+        <thead><tr><th scope="col">Sản phẩm</th><th scope="col" class="num">Tồn hiện tại</th><th scope="col" class="num">Ngưỡng cảnh báo</th><th scope="col">Trạng thái</th></tr></thead>
+        <tbody><tr th:if="${#lists.isEmpty(stockAlerts.items)}"><td colspan="4" class="empty">Không có sản phẩm cần cảnh báo.</td></tr>
+        <tr th:each="item : ${stockAlerts.items}"><td class="product-name" th:text="${item.name}"></td><td class="num" th:text="${item.quantity}"></td><td class="num" th:text="${stockAlerts.threshold}"></td><td><span class="badge" th:classappend="${item.quantity > 0 ? 'badge-low' : 'badge-out'}" th:text="${item.quantity > 0 ? 'Sắp hết hàng' : 'Hết hàng'}"></span></td></tr></tbody>
+    </table></div></section>
+</main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
+</body>
+</html>

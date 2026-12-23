@@ -4,7 +4,7 @@
 <body>
 <header th:replace="~{fragments/store :: header('inventory')}"></header>
 <main id="main" class="page">
-    <div class="page-heading inventory-heading"><div><h1>Tồn kho &amp; nhập hàng</h1><div class="inventory-summary"><span><strong th:text="${#lists.size(inventoryItems)}">0</strong> mặt hàng</span><span><strong th:text="${outOfStockCount}">0</strong> hết hàng</span></div></div><a class="button" th:href="@{/inventory/history}">Lịch sử nhập hàng</a></div>
+    <div class="page-heading inventory-heading"><div><h1>Tồn kho &amp; nhập hàng</h1><div class="inventory-summary"><span><strong th:text="${#lists.size(inventoryItems)}">0</strong> mặt hàng</span><span><strong th:text="${outOfStockCount}">0</strong> hết hàng</span><a th:href="@{/inventory/alerts}"><strong th:text="${stockAlerts.lowStockCount}">0</strong> sắp hết hàng</a></div></div><div class="actions"><a class="button" th:href="@{/inventory/alerts}">Cảnh báo tồn kho</a><a class="button" th:href="@{/inventory/history}">Lịch sử nhập hàng</a></div></div>
     <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
     <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
     <section class="panel" th:if="${canImportStock}" aria-labelledby="import-title">
@@ -43,7 +43,7 @@
                     <td class="product-name" th:text="${item.product.name}"></td>
                     <td class="num" th:text="${#numbers.formatDecimal(item.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'"></td>
                     <td class="num" th:text="${#numbers.formatDecimal(item.quantity.amount, 0, 'POINT', 0, 'COMMA')}"></td>
-                    <td><span class="badge" th:classappend="${item.quantity.positive ? '' : 'badge-out'}" th:text="${item.quantity.positive ? 'Còn hàng' : 'Hết hàng'}"></span></td>
+                    <td><span class="badge" th:with="low=${stockAlerts.isLowStock(item.product.id.toString())}" th:classappend="${!item.quantity.positive ? 'badge-out' : (low ? 'badge-low' : '')}" th:text="${!item.quantity.positive ? 'Hết hàng' : (low ? 'Sắp hết hàng' : 'Còn hàng')}"></span></td>
                 </tr>
             </tbody>
         </table></div>

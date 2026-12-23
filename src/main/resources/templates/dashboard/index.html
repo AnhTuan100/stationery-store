@@ -30,9 +30,9 @@
             </tbody></table></div>
         </section>
         <section class="panel stock-notices" th:if="${dashboard.manager}" aria-labelledby="stock-notice-title">
-            <div class="section-heading"><h2 id="stock-notice-title">Cần nhập thêm</h2><a class="text-link" th:href="@{/inventory}">Về kho</a></div>
-            <p class="empty-stock" th:if="${#lists.isEmpty(dashboard.outOfStockProducts)}">Các mặt hàng đang bán đều còn tồn kho.</p>
-            <ul class="stock-list" th:unless="${#lists.isEmpty(dashboard.outOfStockProducts)}"><li th:each="product : ${dashboard.outOfStockProducts}"><span th:text="${product.name}"></span><span class="badge badge-out">Hết hàng</span></li></ul>
+            <div class="section-heading"><h2 id="stock-notice-title">Cần nhập thêm</h2><a class="text-link" th:href="@{/inventory/alerts}">Xem cảnh báo</a></div>
+            <p class="empty-stock" th:if="${#lists.isEmpty(stockAlerts.items)}">Không có sản phẩm cần cảnh báo.</p>
+            <ul class="stock-list" th:unless="${#lists.isEmpty(stockAlerts.items)}"><li th:each="product, stat : ${stockAlerts.items}" th:if="${stat.index < 5}"><span><span th:text="${product.name}"></span><small class="muted" th:text="' · Còn ' + ${product.quantity}"></small></span><span class="badge" th:classappend="${product.quantity > 0 ? 'badge-low' : 'badge-out'}" th:text="${product.quantity > 0 ? 'Sắp hết' : 'Hết hàng'}"></span></li></ul>
         </section>
     </div>
 </main>

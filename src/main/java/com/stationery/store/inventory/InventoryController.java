@@ -35,10 +35,12 @@ public class InventoryController {
 
     private final InventoryService inventoryService;
     private final Catalog<Product> catalog;
+    private final StockAlertService stockAlerts;
 
-    public InventoryController(InventoryService inventoryService, Catalog<Product> catalog) {
+    public InventoryController(InventoryService inventoryService, Catalog<Product> catalog, StockAlertService stockAlerts) {
         this.inventoryService = Objects.requireNonNull(inventoryService, "inventoryService must not be null");
         this.catalog = Objects.requireNonNull(catalog, "catalog must not be null");
+        this.stockAlerts = stockAlerts;
     }
 
     /**
@@ -60,6 +62,7 @@ public class InventoryController {
         model.addAttribute("outOfStockCount", outOfStockItems.size());
         model.addAttribute("recentImports", recentImports);
         model.addAttribute("canImportStock", canImportStock);
+        model.addAttribute("stockAlerts", stockAlerts.current());
 
         if (canImportStock) {
             model.addAttribute("products", catalog.findAll().toList());

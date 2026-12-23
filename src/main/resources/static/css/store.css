@@ -437,6 +437,8 @@ tbody tr:hover{
     background:#f5eeee;
     color:#8b4a47
 }
+.badge-low{background:#f6f0e5;color:#795a2c}
+.alert-summary{margin-bottom:20px;flex-wrap:wrap}
 .empty{
     text-align:center;
     padding:36px 20px;
