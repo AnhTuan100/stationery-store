@@ -50,19 +50,17 @@ public class InventoryController {
     @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
     public String viewInventory(Model model, @LoggedIn Optional<UserAccount> currentUser) {
         List<UniqueInventoryItem> items = inventoryService.findAllItems().toList();
-        List<UniqueInventoryItem> outOfStockItems = inventoryService.findOutOfStockItems().toList();
-        List<StockImportRecord> recentImports = inventoryService.findImportHistory().stream()
-                .limit(10)
-                .toList();
+        long outOfStockCount = items.stream().filter(item -> !item.getQuantity().isPositive()).count();
+        List<StockImportRecord> recentImports = inventoryService.findRecentImports();
         boolean canImportStock = currentUser
                 .map(user -> user.hasRole(MANAGER_ROLE))
                 .orElse(false);
 
         model.addAttribute("inventoryItems", items);
-        model.addAttribute("outOfStockCount", outOfStockItems.size());
+        model.addAttribute("outOfStockCount", outOfStockCount);
         model.addAttribute("recentImports", recentImports);
         model.addAttribute("canImportStock", canImportStock);
-        model.addAttribute("stockAlerts", stockAlerts.current());
+        model.addAttribute("stockAlerts", stockAlerts.forItems(items));
 
         if (canImportStock) {
             model.addAttribute("products", catalog.findAll().toList());

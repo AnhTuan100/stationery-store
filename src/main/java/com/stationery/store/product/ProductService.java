@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import org.javamoney.moneta.Money;
 import org.salespointframework.catalog.Catalog;
 import org.salespointframework.catalog.Product;
@@ -30,13 +31,20 @@ public class ProductService {
 
     public List<ProductView> search(String query) {
         String term = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
-        return catalog.findAll().stream()
+        var matching = catalog.findAll().stream()
                 .filter(product -> term.isEmpty()
                         || product.getName().toLowerCase(Locale.ROOT).contains(term)
                         || product.getId().toString().toLowerCase(Locale.ROOT).contains(term))
-                .map(product -> new ProductView(product,
-                        detailsFor(product)))
                 .toList();
+        if (matching.isEmpty()) return List.of();
+        var ids = matching.stream().map(product -> product.getId().toString()).toList();
+        var detailsById = detailsRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(ProductDetails::getProductId, details -> details));
+        return matching.stream().map(product -> {
+            var details = detailsById.get(product.getId().toString());
+            return new ProductView(product, details != null ? details
+                    : new ProductDetails(product.getId(), "Chưa cập nhật", "cái"));
+        }).toList();
     }
 
     public ProductView get(ProductIdentifier id) {

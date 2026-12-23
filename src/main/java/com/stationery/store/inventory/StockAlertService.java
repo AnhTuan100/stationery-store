@@ -1,7 +1,9 @@
 package com.stationery.store.inventory;
 
 import com.stationery.store.product.ProductService;
+import com.stationery.store.product.ProductView;
 import java.util.Comparator;
+import java.util.List;
 import java.util.stream.Collectors;
 import org.salespointframework.inventory.UniqueInventory;
 import org.salespointframework.inventory.UniqueInventoryItem;
@@ -27,9 +29,18 @@ public class StockAlertService {
     }
 
     public StockAlertView current() {
-        var activeIds = products.search("").stream().filter(view -> view.details().isActive())
+        return forItems(inventory.findAll().toList());
+    }
+
+    public StockAlertView forItems(List<UniqueInventoryItem> items) {
+        return from(items, products.search(""));
+    }
+
+    /** Reuses values loaded within this request; never caches stock between requests. */
+    public StockAlertView from(List<UniqueInventoryItem> items, List<ProductView> productViews) {
+        var activeIds = productViews.stream().filter(view -> view.details().isActive())
                 .map(view -> view.product().getId()).collect(Collectors.toSet());
-        var alerts = inventory.findAll().stream()
+        var alerts = items.stream()
                 .filter(item -> activeIds.contains(item.getProduct().getId()))
                 .filter(item -> !item.hasSufficientQuantity(threshold))
                 .map(item -> new StockAlertView.Item(item.getProduct().getId().toString(),

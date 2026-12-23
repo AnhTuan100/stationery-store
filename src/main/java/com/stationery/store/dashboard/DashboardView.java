@@ -1,5 +1,6 @@
 package com.stationery.store.dashboard;
 
+import com.stationery.store.inventory.StockAlertView;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -14,7 +15,8 @@ public record DashboardView(
         long activeProducts,
         long outOfStockCount,
         List<RecentOrder> recentOrders,
-        List<StockNotice> outOfStockProducts) {
+        List<StockNotice> outOfStockProducts,
+        StockAlertView stockAlerts) {
 
     public record RecentOrder(String id, LocalDateTime createdAt, MonetaryAmount total) {}
 

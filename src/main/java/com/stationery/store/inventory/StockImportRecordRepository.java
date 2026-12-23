@@ -10,5 +10,7 @@ public interface StockImportRecordRepository extends JpaRepository<StockImportRe
 
     List<StockImportRecord> findAllByOrderByImportedAtDesc();
 
+    List<StockImportRecord> findTop10ByOrderByImportedAtDescIdDesc();
+
     List<StockImportRecord> findByProductIdOrderByImportedAtDesc(String productId);
 }
