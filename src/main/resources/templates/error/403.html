@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/store :: head('Không có quyền truy cập')}"></head>
+<body>
+<header th:replace="~{fragments/store :: header('')}"></header>
+<main id="main" class="page error-page"><section class="panel"><h1>Bạn không có quyền thực hiện thao tác này</h1><p class="muted">Chức năng này dành cho quản lý cửa hàng. Bạn vẫn có thể xem sản phẩm và tồn kho.</p><a class="button button-primary" th:href="@{/inventory}">Về kho hàng</a></section></main>
+</body>
+</html>

@@ -17,7 +17,7 @@ public class SecurityConfiguration {
         return http
                 .userDetailsService(users)
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/login", "/error").permitAll()
+                        .requestMatchers("/login", "/error", "/css/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/inventory/import").hasRole("MANAGER")
                         .anyRequest().authenticated())
                 .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/inventory", false).permitAll())

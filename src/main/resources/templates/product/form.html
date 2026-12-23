@@ -1,35 +1,44 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="${formTitle}">Sản phẩm</title>
-    <style>
-        body { font-family: system-ui, sans-serif; background: #f5f7fb; color: #1f2937; margin: 0; }
-        main { max-width: 540px; margin: 5vh auto; padding: 24px; background: white; border: 1px solid #dfe4ee; border-radius: 10px; }
-        label { display: block; margin: 14px 0 5px; font-weight: 600; }
-        input { box-sizing: border-box; width: 100%; padding: 9px; border: 1px solid #b8c2d1; border-radius: 6px; }
-        .error { color: #b91c1c; font-size: .9rem; }
-        button, a { display: inline-block; margin-top: 18px; padding: 10px 14px; border: 0; border-radius: 6px; background: #1d4ed8; color: white; text-decoration: none; cursor: pointer; }
-        a { background: #64748b; }
-    </style>
-</head>
+<head th:replace="~{fragments/store :: head(${formTitle})}"></head>
 <body>
-<main>
-    <h1 th:text="${formTitle}">Sản phẩm</h1>
-    <form th:action="${formAction}" th:object="${productForm}" method="post">
-        <label for="name">Tên sản phẩm</label><input id="name" th:field="*{name}" maxlength="150" required>
-        <div class="error" th:errors="*{name}"></div>
-        <label for="price">Giá bán (VND)</label><input id="price" type="number" min="1" step="1" th:field="*{price}" required>
-        <div class="error" th:errors="*{price}"></div>
-        <label for="category">Danh mục</label><input id="category" th:field="*{category}" maxlength="80" required>
-        <div class="error" th:errors="*{category}"></div>
-        <label for="brand">Thương hiệu</label><input id="brand" th:field="*{brand}" maxlength="80" required>
-        <div class="error" th:errors="*{brand}"></div>
-        <label for="unit">Đơn vị tính</label><input id="unit" th:field="*{unit}" maxlength="40" required>
-        <div class="error" th:errors="*{unit}"></div>
-        <button type="submit">Lưu</button> <a th:href="@{/products}">Hủy</a>
-    </form>
+<header th:replace="~{fragments/store :: header('products')}"></header>
+<main id="main" class="page form-page">
+    <div class="breadcrumb"><a th:href="@{/products}">Danh mục sản phẩm</a> / <span th:text="${formTitle}"></span></div>
+    <div class="page-heading"><div><h1 th:text="${formTitle}">Thông tin sản phẩm</h1><p>Giá bán được tính bằng đồng Việt Nam.</p></div></div>
+    <section class="panel">
+        <form th:action="${formAction}" th:object="${productForm}" method="post" novalidate>
+            <div class="form-grid form-two-col">
+                <div class="field field-wide">
+                    <label for="name">Tên sản phẩm</label>
+                    <input id="name" type="text" th:field="*{name}" maxlength="150" placeholder="Ví dụ: Bút bi Thiên Long TL-027" required aria-describedby="name-error" th:attr="aria-invalid=${#fields.hasErrors('name')}">
+                    <p class="field-error" id="name-error" th:text="${#fields.hasErrors('name') ? #fields.errors('name')[0] : ''}"></p>
+                </div>
+                <div class="field">
+                    <label for="price">Giá bán (₫)</label>
+                    <input id="price" type="text" inputmode="numeric" th:field="*{price}" placeholder="Ví dụ: 5000" required aria-describedby="price-error" th:attr="aria-invalid=${#fields.hasErrors('price')}">
+                    <p class="field-error" id="price-error" th:text="${#fields.hasErrors('price') ? #fields.errors('price')[0] : ''}"></p>
+                </div>
+                <div class="field">
+                    <label for="unit">Đơn vị tính</label>
+                    <input id="unit" type="text" th:field="*{unit}" maxlength="40" placeholder="Ví dụ: Cây, quyển, ram" required aria-describedby="unit-error" th:attr="aria-invalid=${#fields.hasErrors('unit')}">
+                    <p class="field-error" id="unit-error" th:text="${#fields.hasErrors('unit') ? #fields.errors('unit')[0] : ''}"></p>
+                </div>
+                <div class="field">
+                    <label for="category">Danh mục</label>
+                    <input id="category" type="text" th:field="*{category}" maxlength="80" placeholder="Ví dụ: Bút viết" required aria-describedby="category-error" th:attr="aria-invalid=${#fields.hasErrors('category')}">
+                    <p class="field-error" id="category-error" th:text="${#fields.hasErrors('category') ? #fields.errors('category')[0] : ''}"></p>
+                </div>
+                <div class="field">
+                    <label for="brand">Thương hiệu</label>
+                    <input id="brand" type="text" th:field="*{brand}" maxlength="80" placeholder="Ví dụ: Thiên Long" required aria-describedby="brand-error" th:attr="aria-invalid=${#fields.hasErrors('brand')}">
+                    <p class="field-error" id="brand-error" th:text="${#fields.hasErrors('brand') ? #fields.errors('brand')[0] : ''}"></p>
+                </div>
+            </div>
+            <div class="form-actions"><button class="button button-primary" type="submit">Lưu sản phẩm</button><a class="button" th:href="@{/products}">Hủy</a></div>
+        </form>
+    </section>
 </main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
 </body>
 </html>
