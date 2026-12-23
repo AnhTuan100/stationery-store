@@ -15,6 +15,7 @@ import org.salespointframework.quantity.Quantity;
 import org.salespointframework.time.BusinessTime;
 import org.springframework.data.util.Streamable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -195,8 +196,9 @@ public class InventoryService {
      * <p>Checkout services MUST invoke this method inside the same {@code @Transactional}
      * boundary immediately before {@code OrderManagement.completeOrder(order)} so concurrent
      * sales of the last remaining units are serialized until commit/rollback.
+     * Calling without an existing transaction is rejected rather than releasing locks early.
      */
-    @Transactional
+    @Transactional(propagation = Propagation.MANDATORY)
     public void lockAndVerifyOrderStock(Order order) {
         Map<ProductIdentifier, Long> aggregated = aggregateOrderQuantities(order);
         productStockLock.lockProductsInOrder(aggregated.keySet());
