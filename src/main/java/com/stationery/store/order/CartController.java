@@ -1,0 +1,201 @@
+package com.stationery.store.order;
+
+import com.stationery.store.inventory.InsufficientStockException;
+import com.stationery.store.inventory.InvalidQuantityException;
+import com.stationery.store.inventory.InventoryService;
+import com.stationery.store.product.ProductNotFoundException;
+import com.stationery.store.product.ProductService;
+import com.stationery.store.product.ProductView;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import org.salespointframework.catalog.Product.ProductIdentifier;
+import org.salespointframework.order.Cart;
+import org.salespointframework.order.Order;
+import org.salespointframework.order.OrderCompletionFailure;
+import org.salespointframework.useraccount.UserAccount;
+import org.salespointframework.useraccount.web.LoggedIn;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.SessionAttributes;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+/**
+ * Thin MVC controller managing the session-scoped Salespoint {@link Cart}
+ * and simulated checkout flow (FR-07, FR-08, FR-09, FR-10, FR-11).
+ */
+@Controller
+@RequestMapping("/cart")
+@SessionAttributes("cart")
+public class CartController {
+
+    private final CartService cartService;
+    private final OrderService orderService;
+    private final ProductService productService;
+    private final InventoryService inventoryService;
+
+    public CartController(
+            CartService cartService,
+            OrderService orderService,
+            ProductService productService,
+            InventoryService inventoryService) {
+        this.cartService = Objects.requireNonNull(cartService, "cartService must not be null");
+        this.orderService = Objects.requireNonNull(orderService, "orderService must not be null");
+        this.productService = Objects.requireNonNull(productService, "productService must not be null");
+        this.inventoryService = Objects.requireNonNull(inventoryService, "inventoryService must not be null");
+    }
+
+    @ModelAttribute("cart")
+    Cart initializeCart() {
+        return new Cart();
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
+    public String viewCart(
+            @RequestParam(defaultValue = "") String q,
+            @ModelAttribute("cart") Cart cart,
+            Model model) {
+        List<ProductView> activeProducts = productService.search(q).stream()
+                .filter(view -> view.details() == null || view.details().isActive())
+                .toList();
+
+        Map<String, Long> stockByProductId = new LinkedHashMap<>();
+        for (ProductView view : activeProducts) {
+            long available = inventoryService.getCurrentQuantity(view.product().getId())
+                    .getAmount()
+                    .longValueExact();
+            stockByProductId.put(view.product().getId().toString(), available);
+        }
+
+        model.addAttribute("products", activeProducts);
+        model.addAttribute("stockByProductId", stockByProductId);
+        model.addAttribute("query", q);
+        model.addAttribute("cartItems", cart.stream().toList());
+        model.addAttribute("cartTotal", cartService.calculateTotal(cart));
+        model.addAttribute("paymentStrategies", orderService.getAvailablePaymentStrategies());
+        return "order/cart";
+    }
+
+    @PostMapping("/items")
+    @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
+    public String addItem(
+            @RequestParam(name = "productId", required = false) String productId,
+            @RequestParam(name = "quantity", required = false) String quantityRaw,
+            @ModelAttribute("cart") Cart cart,
+            RedirectAttributes redirectAttributes) {
+        if (productId == null || productId.isBlank()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Vui lòng chọn sản phẩm.");
+            return "redirect:/cart";
+        }
+        try {
+            long quantity = parsePositiveQuantity(quantityRaw);
+            cartService.addItem(cart, ProductIdentifier.of(productId.trim()), quantity);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã thêm sản phẩm vào giỏ hàng.");
+        } catch (InsufficientStockException ex) {
+            redirectAttributes.addFlashAttribute(
+                    "errorMessage",
+                    String.format(
+                            "Không đủ tồn kho: tổng yêu cầu %d nhưng chỉ còn %d.",
+                            ex.getRequestedQuantity(),
+                            ex.getAvailableQuantity()));
+        } catch (InvalidQuantityException | ProductDiscontinuedException | ProductNotFoundException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/cart";
+    }
+
+    @PostMapping("/items/{cartItemId}/update")
+    @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
+    public String updateItem(
+            @PathVariable String cartItemId,
+            @RequestParam(name = "quantity", required = false) String quantityRaw,
+            @ModelAttribute("cart") Cart cart,
+            RedirectAttributes redirectAttributes) {
+        try {
+            long quantity = parsePositiveQuantity(quantityRaw);
+            cartService.updateItemQuantity(cart, cartItemId, quantity);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã cập nhật số lượng sản phẩm.");
+        } catch (InsufficientStockException ex) {
+            redirectAttributes.addFlashAttribute(
+                    "errorMessage",
+                    String.format(
+                            "Không đủ tồn kho: yêu cầu %d nhưng chỉ còn %d.",
+                            ex.getRequestedQuantity(),
+                            ex.getAvailableQuantity()));
+        }         catch (ProductDiscontinuedException | ProductNotFoundException | IllegalArgumentException ex) {
+        redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+    }
+        return "redirect:/cart";
+    }
+
+    @PostMapping("/items/{cartItemId}/remove")
+    @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
+    public String removeItem(
+            @PathVariable String cartItemId,
+            @ModelAttribute("cart") Cart cart,
+            RedirectAttributes redirectAttributes) {
+        cartService.removeItem(cart, cartItemId);
+        redirectAttributes.addFlashAttribute("successMessage", "Đã xóa sản phẩm khỏi giỏ hàng.");
+        return "redirect:/cart";
+    }
+
+    @PostMapping("/checkout")
+    @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
+    public String checkout(
+            @RequestParam(name = "paymentMethodCode", defaultValue = CashPaymentStrategy.CODE) String paymentMethodCode,
+            @ModelAttribute("cart") Cart cart,
+            @LoggedIn Optional<UserAccount> currentUser,
+            RedirectAttributes redirectAttributes) {
+        UserAccount cashier = currentUser.orElseThrow(OrderAccessDeniedException::new);
+        try {
+            Order completedOrder = orderService.checkout(cart, cashier, paymentMethodCode);
+            cartService.clear(cart);
+            redirectAttributes.addFlashAttribute(
+                    "successMessage", "Đã xác nhận bán hàng và cập nhật tồn kho thành công.");
+            return "redirect:/orders/" + completedOrder.getId();
+        } catch (InsufficientStockException ex) {
+            redirectAttributes.addFlashAttribute(
+                    "errorMessage",
+                    String.format(
+                            "Tồn kho không đủ để hoàn tất đơn hàng (yêu cầu %d, hiện còn %d). Vui lòng điều chỉnh giỏ hàng.",
+                            ex.getRequestedQuantity(),
+                            ex.getAvailableQuantity()));
+        } catch (EmptyCartException | ProductDiscontinuedException | ProductNotFoundException
+                 | InvalidQuantityException | PaymentFailedException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        } catch (OrderCompletionFailure ex) {
+            redirectAttributes.addFlashAttribute(
+                    "errorMessage", "Không thể hoàn tất đơn hàng do tồn kho không đủ. Giao dịch đã bị từ chối.");
+        } catch (ConcurrencyFailureException ex) {
+            redirectAttributes.addFlashAttribute(
+                    "errorMessage", "Tồn kho đang được cập nhật bởi giao dịch khác. Vui lòng thử lại.");
+        }
+        return "redirect:/cart";
+    }
+
+    private long parsePositiveQuantity(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new InvalidQuantityException("Số lượng phải là số nguyên dương.");
+        }
+        try {
+            long value = Long.parseLong(raw.trim());
+            if (value <= 0) {
+                throw new InvalidQuantityException("Số lượng phải là số nguyên dương.");
+            }
+            return value;
+        } catch (NumberFormatException ex) {
+            throw new InvalidQuantityException("Số lượng phải là số nguyên dương.");
+        }
+    }
+}

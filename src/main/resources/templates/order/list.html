@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lịch sử đơn hàng - Cửa hàng văn phòng phẩm</title>
+    <style>
+        :root {
+            --bg: #f5f7fb; --surface: #ffffff; --border: #dfe4ee;
+            --text: #1f2937; --muted: #6b7280; --primary: #1d4ed8;
+            --success-bg: #ecfdf5; --success-text: #065f46;
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+        .container { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
+        .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+        .header h1 { margin: 0; font-size: 1.5rem; }
+        .nav-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .btn { display: inline-block; padding: 8px 13px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); text-decoration: none; font-size: 0.9rem; font-weight: 500; cursor: pointer; }
+        .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .subtitle { color: var(--muted); margin: 0 0 18px; font-size: 0.94rem; }
+        .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background: #f9fafb; font-weight: 600; color: var(--muted); font-size: 0.82rem; text-transform: uppercase; }
+        .num { text-align: right; font-variant-numeric: tabular-nums; }
+        .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: var(--success-bg); color: var(--success-text); }
+        .empty { color: var(--muted); text-align: center; padding: 20px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>Lịch sử đơn hàng</h1>
+        <div class="nav-links">
+            <a class="btn" th:href="@{/products}">Sản phẩm</a>
+            <a class="btn" th:href="@{/inventory}">Tồn kho</a>
+            <a class="btn" th:href="@{/cart}">Bán hàng</a>
+            <a class="btn btn-primary" th:href="@{/orders}">Đơn hàng</a>
+            <form th:action="@{/logout}" method="post" style="display:inline">
+                <button class="btn" type="submit">Đăng xuất</button>
+            </form>
+        </div>
+    </div>
+
+    <p class="subtitle" th:if="${isManager}">Vai trò Quản lý: hiển thị toàn bộ đơn hàng đã hoàn tất của cửa hàng.</p>
+    <p class="subtitle" th:unless="${isManager}">Vai trò Nhân viên bán hàng: chỉ hiển thị các đơn hàng do bạn tạo.</p>
+
+    <section class="card">
+        <table>
+            <thead>
+            <tr>
+                <th>Mã đơn hàng</th>
+                <th>Thời gian</th>
+                <th>Nhân viên bán</th>
+                <th>Thanh toán</th>
+                <th>Trạng thái</th>
+                <th class="num">Tổng tiền</th>
+                <th>Chi tiết</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:if="${#lists.isEmpty(orders)}">
+                <td colspan="7" class="empty">Chưa có đơn hàng nào.</td>
+            </tr>
+            <tr th:each="order : ${orders}">
+                <td th:text="${order.id}">id</td>
+                <td th:text="${order.dateCreated != null ? #temporals.format(order.dateCreated, 'dd/MM/yyyy HH:mm') : '-'}">-</td>
+                <td th:text="${cashierNames[order.id.toString()]}">staff</td>
+                <td th:text="${paymentLabels[order.id.toString()]}">Tiền mặt</td>
+                <td><span class="badge" th:text="${statusLabels[order.id.toString()]}">Hoàn tất</span></td>
+                <td class="num" th:text="${#numbers.formatInteger(order.total.number.longValue(), 1, 'POINT')} + ' ₫'">0 ₫</td>
+                <td><a class="btn" th:href="@{/orders/{id}(id=${order.id})}">Xem</a></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</div>
+</body>
+</html>

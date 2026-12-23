@@ -131,12 +131,12 @@ public class OrderService {
                 : orderManagement.findBy(currentUser).toList();
 
         return results.stream()
+                .map(this::initializeCollections)
                 .sorted(Comparator.comparing(
                         Order::getDateCreated,
                         Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
     }
-
     /**
      * Loads a single order after verifying server-side role ownership (FR-12, NFR-03).
      */
@@ -152,6 +152,16 @@ public class OrderService {
         if (!isManager && !isOwner) {
             throw new OrderAccessDeniedException();
         }
+        return initializeCollections(order);
+    }
+
+    /**
+     * Initializes lazy Salespoint order collections inside the active read-only transaction
+     * because {@code spring.jpa.open-in-view} is disabled.
+     */
+    private Order initializeCollections(Order order) {
+        order.getOrderLines().toList();
+        order.getAllChargeLines().toList();
         return order;
     }
 
