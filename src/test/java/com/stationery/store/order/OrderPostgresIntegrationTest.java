@@ -1,0 +1,354 @@
+package com.stationery.store.order;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.stationery.store.StationeryStoreApplication;
+import com.stationery.store.inventory.InsufficientStockException;
+import com.stationery.store.inventory.InventoryService;
+import com.stationery.store.product.ProductService;
+import java.sql.DriverManager;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import org.javamoney.moneta.Money;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.salespointframework.catalog.Catalog;
+import org.salespointframework.catalog.Product;
+import org.salespointframework.inventory.UniqueInventory;
+import org.salespointframework.inventory.UniqueInventoryItem;
+import org.salespointframework.order.Cart;
+import org.salespointframework.order.Order;
+import org.salespointframework.order.OrderManagement;
+import org.salespointframework.quantity.Quantity;
+import org.salespointframework.useraccount.Password.UnencryptedPassword;
+import org.salespointframework.useraccount.Role;
+import org.salespointframework.useraccount.UserAccount;
+import org.salespointframework.useraccount.UserAccountManagement;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Opt-in PostgreSQL integration tests for the full VND sales & order lifecycle (FR-07 – FR-12).
+ * Uses an isolated {@code order_it_<uuid>} schema so the shared {@code app} schema is never mutated.
+ * Set {@code ORDER_TEST_DB_URL}, {@code ORDER_TEST_DB_USERNAME}, and {@code ORDER_TEST_DB_PASSWORD},
+ * then run {@code ./mvnw -Dtest=OrderPostgresIntegrationTest test}.
+ */
+@SpringBootTest(classes = StationeryStoreApplication.class)
+@AutoConfigureMockMvc
+@ActiveProfiles("order-it")
+@EnabledIfEnvironmentVariable(named = "ORDER_TEST_DB_URL", matches = ".+")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+class OrderPostgresIntegrationTest {
+
+    private static final String SCHEMA = "order_it_" + UUID.randomUUID().toString().replace("-", "");
+
+    @DynamicPropertySource
+    static void isolatedDatabase(DynamicPropertyRegistry properties) throws Exception {
+        String url = requiredEnvironment("ORDER_TEST_DB_URL");
+        String username = requiredEnvironment("ORDER_TEST_DB_USERNAME");
+        String password = requiredEnvironment("ORDER_TEST_DB_PASSWORD");
+        if (!url.startsWith("jdbc:postgresql:")) {
+            throw new IllegalArgumentException("Order integration tests require PostgreSQL");
+        }
+        try (var connection = DriverManager.getConnection(url, username, password);
+             var statement = connection.createStatement()) {
+            statement.execute("CREATE SCHEMA \"" + SCHEMA + "\"");
+        }
+        properties.add("spring.datasource.url", () -> url);
+        properties.add("spring.datasource.username", () -> username);
+        properties.add("spring.datasource.password", () -> password);
+        properties.add("spring.datasource.hikari.schema", () -> SCHEMA);
+        properties.add("spring.datasource.hikari.maximum-pool-size", () -> 6);
+        properties.add("spring.datasource.hikari.minimum-idle", () -> 0);
+        properties.add("spring.datasource.hikari.read-only", () -> false);
+        properties.add("spring.datasource.hikari.connection-init-sql", () -> "SET lock_timeout TO '15s'");
+        properties.add("spring.jpa.properties.hibernate.default_schema", () -> SCHEMA);
+        properties.add("spring.jpa.hibernate.ddl-auto", () -> "create-only");
+        properties.add("spring.jpa.open-in-view", () -> false);
+    }
+
+    private static String requiredEnvironment(String name) {
+        String value = System.getenv(name);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("Missing explicit test database variable: " + name);
+        }
+        return value;
+    }
+
+    @Autowired OrderService orderService;
+    @Autowired InventoryService inventoryService;
+    @Autowired ProductService productService;
+    @Autowired Catalog<Product> catalog;
+    @Autowired UniqueInventory<UniqueInventoryItem> stock;
+    @Autowired OrderManagement<Order> orderManagement;
+    @Autowired UserAccountManagement users;
+    @Autowired PlatformTransactionManager transactions;
+    @Autowired MockMvc mvc;
+
+    private TransactionTemplate transaction() {
+        TransactionTemplate template = new TransactionTemplate(transactions);
+        template.setTimeout(45);
+        return template;
+    }
+
+    private Product createProduct(long initialStock, long priceVnd) {
+        return transaction().execute(status -> {
+            Product product = catalog.save(
+                    new Product("TEST-NHU-" + UUID.randomUUID(), Money.of(priceVnd, "VND")));
+            stock.save(new UniqueInventoryItem(product, Quantity.of(initialStock)));
+            return product;
+        });
+    }
+
+    private UserAccount createUser(String role) {
+        return users.create(
+                "test-nhu-" + UUID.randomUUID(),
+                UnencryptedPassword.of(UUID.randomUUID().toString()),
+                Role.of(role));
+    }
+
+    private long stockOf(Product product) {
+        return transaction().execute(status ->
+                inventoryService.getCurrentQuantity(product.getId()).getAmount().longValueExact());
+    }
+
+    @Test
+    void vndCheckoutWithCashAndBankTransfer_persistsCompletedOrdersAndDeductsStockOnce() {
+        Product pen = createProduct(10, 5_000);
+        UserAccount staff = createUser("STAFF");
+
+        Cart cashCart = new Cart();
+        cashCart.addOrUpdateItem(pen, Quantity.of(3));
+        Order cashOrder = orderService.checkout(cashCart, staff, CashPaymentStrategy.CODE);
+
+        assertThat(cashOrder.isCompleted()).isTrue();
+        assertThat(cashOrder.getTotal()).isEqualTo(Money.of(15_000, "VND"));
+        assertThat(stockOf(pen)).isEqualTo(7);
+
+        Cart transferCart = new Cart();
+        transferCart.addOrUpdateItem(pen, Quantity.of(2));
+        Order transferOrder = orderService.checkout(transferCart, staff, BankTransferPaymentStrategy.CODE);
+
+        Order reloaded = orderService.getOrderFor(transferOrder.getId(), staff);
+        assertThat(reloaded.isCompleted()).isTrue();
+        assertThat(reloaded.getPaymentMethod()).isInstanceOf(BankTransferPayment.class);
+        assertThat(reloaded.getTotal()).isEqualTo(Money.of(10_000, "VND"));
+        assertThat(stockOf(pen)).isEqualTo(5);
+    }
+
+    @Test
+    void completedOrder_preservesSaleTimeUnitPriceAfterCatalogPriceChanges() {
+        Product notebook = createProduct(10, 12_000);
+        UserAccount staff = createUser("STAFF");
+
+        Cart cart = new Cart();
+        cart.addOrUpdateItem(notebook, Quantity.of(2));
+        Order order = orderService.checkout(cart, staff, CashPaymentStrategy.CODE);
+
+        transaction().executeWithoutResult(status -> {
+            Product managed = catalog.findById(notebook.getId()).orElseThrow();
+            managed.setPrice(Money.of(20_000, "VND"));
+            catalog.save(managed);
+        });
+
+        Order reloaded = orderService.getOrderFor(order.getId(), staff);
+        List<OrderLineView> lines = orderService.toLineViews(reloaded);
+
+        assertThat(reloaded.getTotal()).isEqualTo(Money.of(24_000, "VND"));
+        assertThat(lines).singleElement().satisfies(line -> {
+            assertThat(line.quantity()).isEqualTo(2L);
+            assertThat(line.unitPrice()).isEqualTo(Money.of(12_000, "VND"));
+            assertThat(line.lineTotal()).isEqualTo(Money.of(24_000, "VND"));
+        });
+    }
+
+    @Test
+    void insufficientStock_rollsBackOrderAndLeavesStockUnchanged() {
+        Product ruler = createProduct(3, 8_000);
+        UserAccount staff = createUser("STAFF");
+
+        Cart cart = new Cart();
+        cart.addOrUpdateItem(ruler, Quantity.of(5));
+
+        assertThatThrownBy(() -> orderService.checkout(cart, staff, CashPaymentStrategy.CODE))
+                .isInstanceOf(InsufficientStockException.class);
+
+        assertThat(stockOf(ruler)).isEqualTo(3);
+        assertThat(orderService.findOrdersFor(staff)).isEmpty();
+    }
+
+    @Test
+    void discontinuedProduct_isRejectedWithoutSavingOrderOrReducingStock() {
+        Product eraser = createProduct(5, 4_000);
+        UserAccount staff = createUser("STAFF");
+        productService.discontinue(eraser.getId());
+
+        Cart cart = new Cart();
+        cart.addOrUpdateItem(eraser, Quantity.of(1));
+
+        assertThatThrownBy(() -> orderService.checkout(cart, staff, CashPaymentStrategy.CODE))
+                .isInstanceOf(ProductDiscontinuedException.class);
+
+        assertThat(stockOf(eraser)).isEqualTo(5);
+        assertThat(orderService.findOrdersFor(staff)).isEmpty();
+    }
+
+    @Test
+    void twoConcurrentCheckouts_cannotOversellLastRemainingUnit() throws Exception {
+        Product lastPen = createProduct(1, 5_000);
+        UserAccount staff1 = createUser("STAFF");
+        UserAccount staff2 = createUser("STAFF");
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var futures = List.of(staff1, staff2).stream().map(cashier -> executor.submit(() -> {
+                Cart cart = new Cart();
+                cart.addOrUpdateItem(lastPen, Quantity.of(1));
+                ready.countDown();
+                if (!start.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("start timeout");
+                }
+                try {
+                    orderService.checkout(cart, cashier, CashPaymentStrategy.CODE);
+                    return true;
+                } catch (InsufficientStockException expected) {
+                    return false;
+                }
+            })).toList();
+            try {
+                assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            } finally {
+                start.countDown();
+            }
+            int succeeded = 0;
+            for (var future : futures) {
+                if (future.get(45, TimeUnit.SECONDS)) {
+                    succeeded++;
+                }
+            }
+            assertThat(succeeded).isEqualTo(1);
+        }
+
+        assertThat(stockOf(lastPen)).isZero();
+        int totalOrders = orderService.findOrdersFor(staff1).size() + orderService.findOrdersFor(staff2).size();
+        assertThat(totalOrders).isEqualTo(1);
+    }
+
+    @Test
+    void roleBasedOrderHistory_enforcesOwnershipForStaffAndAllowsManagerToViewAll() {
+        Product pen = createProduct(10, 5_000);
+        UserAccount staffA = createUser("STAFF");
+        UserAccount staffB = createUser("STAFF");
+        UserAccount manager = createUser("MANAGER");
+
+        Cart cartA = new Cart();
+        cartA.addOrUpdateItem(pen, Quantity.of(1));
+        Order orderA = orderService.checkout(cartA, staffA, CashPaymentStrategy.CODE);
+
+        Cart cartB = new Cart();
+        cartB.addOrUpdateItem(pen, Quantity.of(2));
+        Order orderB = orderService.checkout(cartB, staffB, BankTransferPaymentStrategy.CODE);
+
+        assertThat(orderService.findOrdersFor(staffA)).extracting(Order::getId).containsExactly(orderA.getId());
+        assertThat(orderService.findOrdersFor(manager))
+                .extracting(Order::getId)
+                .contains(orderA.getId(), orderB.getId());
+        assertThatThrownBy(() -> orderService.getOrderFor(orderB.getId(), staffA))
+                .isInstanceOf(OrderAccessDeniedException.class);
+    }
+
+    @Test
+    void httpFlow_supportsCartViewCheckoutOrderHistoryAndRejectsUnauthorizedAccess() throws Exception {
+        Product pen = createProduct(6, 5_000);
+        MockHttpSession staffA = login("STAFF");
+        MockHttpSession staffB = login("STAFF");
+
+        MvcResult cartPage = mvc.perform(get("/cart").session(staffA))
+                .andExpect(status().isOk())
+                .andReturn();
+        mvc.perform(post("/cart/items").session(staffA)
+                        .param("productId", pen.getId().toString())
+                        .param("quantity", "2")
+                        .param("_csrf", csrf(cartPage)))
+                .andExpect(status().is3xxRedirection());
+
+        MvcResult cartDetailPage = mvc.perform(get("/cart/view").session(staffA))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(pen.getName())))
+                .andReturn();
+        MvcResult checkoutResult = mvc.perform(post("/cart/checkout").session(staffA)
+                        .param("paymentMethodCode", CashPaymentStrategy.CODE)
+                        .param("_csrf", csrf(cartDetailPage)))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+
+        String orderUrl = checkoutResult.getResponse().getRedirectedUrl();
+        assertThat(orderUrl).startsWith("/orders/");
+
+        mvc.perform(get(orderUrl).session(staffA))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(pen.getName())))
+                .andExpect(content().string(containsString("Hoàn tất")));
+        mvc.perform(get("/orders").session(staffA))
+                .andExpect(status().isOk());
+
+        // Another staff member must be forbidden from viewing Staff A's order
+        mvc.perform(get(orderUrl).session(staffB))
+                .andExpect(status().isForbidden());
+
+        // Anonymous user must be redirected to login
+        mvc.perform(get("/cart")).andExpect(status().is3xxRedirection());
+        mvc.perform(get("/cart/view")).andExpect(status().is3xxRedirection());
+        mvc.perform(get("/orders")).andExpect(status().is3xxRedirection());
+
+        assertThat(stockOf(pen)).isEqualTo(4);
+    }
+
+    private String csrf(MvcResult result) throws Exception {
+        var matcher = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"")
+                .matcher(result.getResponse().getContentAsString());
+        assertThat(matcher.find()).isTrue();
+        return matcher.group(1);
+    }
+
+    private MockHttpSession login(String role) throws Exception {
+        String username = "test-nhu-http-" + UUID.randomUUID();
+        String password = UUID.randomUUID().toString();
+        users.create(username, UnencryptedPassword.of(password), Role.of(role));
+        MvcResult loginPage = mvc.perform(get("/login")).andExpect(status().isOk()).andReturn();
+        MockHttpSession session = (MockHttpSession) loginPage.getRequest().getSession();
+        mvc.perform(post("/login").session(session)
+                        .param("username", username)
+                        .param("password", password)
+                        .param("_csrf", csrf(loginPage)))
+                .andExpect(status().is3xxRedirection());
+        return session;
+    }
+
+    @AfterAll
+    static void retainedTestSchema() {
+        System.out.println("Order test schema retained (test data only): " + SCHEMA);
+    }
+}
