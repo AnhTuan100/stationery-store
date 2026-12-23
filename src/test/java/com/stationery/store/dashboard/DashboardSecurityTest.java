@@ -35,6 +35,7 @@ class DashboardSecurityTest {
     @Test
     void managerAndStaffCanOpenTheirOwnDashboard() {
         UserAccount user = mock(UserAccount.class);
+        when(service.overviewFor(user)).thenReturn(mock(DashboardView.class));
         for (String role : List.of("MANAGER", "STAFF")) {
             authenticate(role);
             assertThat(controller.overview(Optional.of(user), new ConcurrentModel())).isEqualTo("dashboard/index");
@@ -76,7 +77,7 @@ class DashboardSecurityTest {
     static class Config {
         @Bean DashboardService dashboardService() { return mock(DashboardService.class); }
         @Bean DashboardController dashboardController(DashboardService service) {
-            return new DashboardController(service, mock(com.stationery.store.inventory.StockAlertService.class));
+            return new DashboardController(service);
         }
     }
 }

@@ -128,8 +128,13 @@ public class InventoryService {
     }
 
     /**
-     * Returns all stock import records ordered from newest to oldest (FR-06).
+     * Returns the ten latest stock imports without loading the full audit history.
      */
+    public List<StockImportRecord> findRecentImports() {
+        return importRecordRepository.findTop10ByOrderByImportedAtDescIdDesc();
+    }
+
+    /** Returns the full audit history, newest first (FR-06). */
     public List<StockImportRecord> findImportHistory() {
         return importRecordRepository.findAllByOrderByImportedAtDesc();
     }

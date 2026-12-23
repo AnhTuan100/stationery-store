@@ -27,6 +27,7 @@ class DashboardServiceTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 23, 10, 0);
     @Mock OrderManagement<Order> orders;
     @Mock InventoryService inventory;
+    @Mock com.stationery.store.inventory.StockAlertService stockAlerts;
     @Mock ProductService products;
     @Mock BusinessTime businessTime;
     @Mock UserAccount user;
@@ -34,7 +35,7 @@ class DashboardServiceTest {
 
     @BeforeEach
     void setUp() {
-        dashboard = new DashboardService(orders, inventory, products, businessTime);
+        dashboard = new DashboardService(orders, inventory, products, businessTime, stockAlerts);
         when(businessTime.getTime()).thenReturn(NOW);
         when(products.search("")).thenReturn(List.of());
         when(inventory.findAllItems()).thenReturn(Streamable.empty());
@@ -109,6 +110,9 @@ class DashboardServiceTest {
 
         var result = dashboard.overviewFor(user);
 
+        verify(products).search("");
+        verify(inventory).findAllItems();
+        verify(stockAlerts).from(anyList(), anyList());
         assertThat(result.activeProducts()).isEqualTo(2);
         assertThat(result.outOfStockCount()).isEqualTo(1);
         assertThat(result.outOfStockProducts()).extracting(DashboardView.StockNotice::name).containsExactly("Bút bi");

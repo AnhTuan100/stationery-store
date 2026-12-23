@@ -1,6 +1,7 @@
 package com.stationery.store.dashboard;
 
 import com.stationery.store.inventory.InventoryService;
+import com.stationery.store.inventory.StockAlertService;
 import com.stationery.store.product.ProductService;
 import java.util.Comparator;
 import java.util.Objects;
@@ -24,13 +25,15 @@ public class DashboardService {
     private final InventoryService inventory;
     private final ProductService products;
     private final BusinessTime businessTime;
+    private final StockAlertService stockAlerts;
 
     public DashboardService(OrderManagement<Order> orders, InventoryService inventory,
-            ProductService products, BusinessTime businessTime) {
+            ProductService products, BusinessTime businessTime, StockAlertService stockAlerts) {
         this.orders = orders;
         this.inventory = inventory;
         this.products = products;
         this.businessTime = businessTime;
+        this.stockAlerts = stockAlerts;
     }
 
     public DashboardView overviewFor(UserAccount user) {
@@ -52,11 +55,13 @@ public class DashboardService {
                 .map(Order::getTotal)
                 .reduce(Money.of(0, "VND"), MonetaryAmount::add);
 
-        var activeProductIds = products.search("").stream()
+        var productViews = products.search("");
+        var items = inventory.findAllItems().toList();
+        var activeProductIds = productViews.stream()
                 .filter(view -> view.details().isActive())
                 .map(view -> view.product().getId())
                 .collect(Collectors.toSet());
-        var outOfStock = inventory.findAllItems().stream()
+        var outOfStock = items.stream()
                 .filter(item -> activeProductIds.contains(item.getProduct().getId()))
                 .filter(item -> !item.getQuantity().isPositive())
                 .map(item -> new DashboardView.StockNotice(
@@ -68,6 +73,7 @@ public class DashboardService {
                         order.getId().toString(), order.getDateCreated(), order.getTotal()))
                 .toList();
         return new DashboardView(manager, today, todaysOrders.size(), salesToday,
-                activeProductIds.size(), outOfStock.size(), recentOrders, outOfStock.stream().limit(5).toList());
+                activeProductIds.size(), outOfStock.size(), recentOrders, outOfStock.stream().limit(5).toList(),
+                stockAlerts.from(items, productViews));
     }
 }

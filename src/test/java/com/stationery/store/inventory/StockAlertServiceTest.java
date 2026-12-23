@@ -71,6 +71,14 @@ class StockAlertServiceTest {
     }
 
     @Test
+    void sharedRequestValuesDoNotTriggerAnotherDatabaseRead() {
+        var item = new UniqueInventoryItem(pen, Quantity.of(9));
+        var result = alerts.from(List.of(item), List.of(new ProductView(pen, details)));
+        assertThat(result.items()).extracting(StockAlertView.Item::quantity).containsExactly(9L);
+        verifyNoInteractions(inventory, products);
+    }
+
+    @Test
     void nonPositiveThresholdIsRejected() {
         assertThatThrownBy(() -> new StockAlertService(inventory, products, 0))
                 .isInstanceOf(IllegalArgumentException.class);

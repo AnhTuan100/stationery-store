@@ -82,14 +82,13 @@ class InventoryControllerTest {
     void viewInventory_showsImportFormForManager() throws Exception {
         UniqueInventoryItem item = new UniqueInventoryItem(notebook, Quantity.of(12));
         when(inventoryService.findAllItems()).thenReturn(Streamable.of(item));
-        when(inventoryService.findOutOfStockItems()).thenReturn(Streamable.empty());
-        when(inventoryService.findImportHistory()).thenReturn(List.of());
+        when(inventoryService.findRecentImports()).thenReturn(List.of());
         when(catalog.findAll()).thenReturn(Streamable.of(notebook));
 
         mockMvc.perform(get("/inventory"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("inventory/index"))
-                .andExpect(model().attribute("outOfStockCount", 0))
+                .andExpect(model().attribute("outOfStockCount", 0L))
                 .andExpect(model().attribute("canImportStock", true))
                 .andExpect(model().attributeExists("inventoryItems", "products", "recentImports", "importForm"));
     }
@@ -101,8 +100,7 @@ class InventoryControllerTest {
 
         UniqueInventoryItem item = new UniqueInventoryItem(notebook, Quantity.of(12));
         when(inventoryService.findAllItems()).thenReturn(Streamable.of(item));
-        when(inventoryService.findOutOfStockItems()).thenReturn(Streamable.empty());
-        when(inventoryService.findImportHistory()).thenReturn(List.of());
+        when(inventoryService.findRecentImports()).thenReturn(List.of());
 
         MockMvc staffMockMvc = buildMockMvc(Optional.of(staffAccount));
         staffMockMvc.perform(get("/inventory"))
