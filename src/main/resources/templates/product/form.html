@@ -8,6 +8,9 @@
     <div class="page-heading"><div><h1 th:text="${formTitle}">Thông tin sản phẩm</h1><p>Giá bán được tính bằng đồng Việt Nam.</p></div></div>
     <section class="panel">
         <form th:action="${formAction}" th:object="${productForm}" method="post" novalidate>
+            <p class="notice notice-error" role="alert" th:if="${#fields.hasAnyErrors()}">
+                Vui lòng kiểm tra các trường được đánh dấu bên dưới.
+            </p>
             <div class="form-grid form-two-col">
                 <div class="field field-wide">
                     <label for="name">Tên sản phẩm</label>
