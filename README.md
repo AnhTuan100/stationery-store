@@ -51,7 +51,7 @@ Trong thư mục chứa `pom.xml`:
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--spring.jpa.hibernate.ddl-auto=validate"
 ```
 
-Đợi log có `Started StationeryStoreApplication`, mở [trang đăng nhập](http://localhost:8080/login). Đăng nhập bằng tài khoản nhóm đã cấp (`manager` hoặc `staff`); mật khẩu nhận riêng từ nhóm. Sau đăng nhập, ứng dụng mở dashboard theo vai trò. Nhấn **Ctrl+C** để dừng server.
+Đợi log có `Started StationeryStoreApplication`, mở [trang đăng nhập](http://localhost:8080/login). Đăng nhập bằng tài khoản nhóm đã cấp (`tuanmanager` cho vai trò `MANAGER`, `trangstaff` hoặc `nhustaff` cho vai trò `STAFF`); mật khẩu nhận riêng từ nhóm. Sau đăng nhập, ứng dụng mở dashboard theo vai trò. Nhấn **Ctrl+C** để dừng server.
 
 Nếu cổng 8080 đang được dùng, chọn cổng 8081:
 
