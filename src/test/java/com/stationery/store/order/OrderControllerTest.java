@@ -41,6 +41,9 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 @WebMvcTest(controllers = OrderController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -131,7 +134,23 @@ class OrderControllerTest {
         assertThatThrownBy(() -> mvc.perform(get("/orders")))
                 .hasCauseInstanceOf(AuthenticationCredentialsNotFoundException.class);
     }
+    @Test
+    void listOrders_resolvesCashierNameOncePerDistinctAccountInRequest() throws Exception {
+        UserAccount manager = mockUser("manager-1", true);
+        authenticate("MANAGER", manager);
+        Order secondOrder = new Order(UserAccountIdentifier.of("staff-1"), Cash.CASH);
+        secondOrder.addOrderLine(pen, Quantity.of(1));
+        secondOrder.addChargeLine(Money.of(0, "VND"), OrderService.ZERO_CHARGE_DESCRIPTION);
 
+        when(orderService.findOrdersFor(manager)).thenReturn(List.of(sampleOrder, secondOrder));
+        when(orderService.resolveCashierName(any(Order.class))).thenReturn("nhu_staff");
+
+        mvc.perform(get("/orders"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("order/list"));
+
+        verify(orderService, times(1)).resolveCashierName(any(Order.class));
+    }
     private UserAccount mockUser(String id, boolean isManager) {
         UserAccount account = mock(UserAccount.class);
         org.mockito.Mockito.lenient().when(account.getId()).thenReturn(UserAccountIdentifier.of(id));

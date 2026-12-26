@@ -45,6 +45,8 @@ import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
+import org.salespointframework.inventory.UniqueInventoryItem;
+import org.springframework.data.util.Streamable;
 
 @ExtendWith(MockitoExtension.class)
 class CartControllerTest {
@@ -77,12 +79,12 @@ class CartControllerTest {
 
         pen = new Product("Bút bi TL-027", Money.of(5_000, "VND"));
     }
-
     @Test
     void viewCart_rendersActiveProductsAndCartSummary() throws Exception {
         ProductDetails activeDetails = new ProductDetails(pen.getId(), "Thiên Long", "cây");
         when(productService.search("")).thenReturn(List.of(new ProductView(pen, activeDetails)));
-        when(inventoryService.getCurrentQuantity(pen.getId())).thenReturn(Quantity.of(12));
+        when(inventoryService.findAllItems())
+                .thenReturn(Streamable.of(new UniqueInventoryItem(pen, Quantity.of(12))));
         when(cartService.calculateTotal(any(Cart.class))).thenReturn(Money.of(0, "VND"));
         when(orderService.getAvailablePaymentStrategies()).thenReturn(List.of(new CashPaymentStrategy()));
 
@@ -91,6 +93,9 @@ class CartControllerTest {
                 .andExpect(view().name("order/cart"))
                 .andExpect(model().attributeExists(
                         "products", "stockByProductId", "cartItems", "cartTotal", "paymentStrategies"));
+
+        verify(inventoryService).findAllItems();
+        verify(inventoryService, never()).getCurrentQuantity(any());
     }
 
     @Test
