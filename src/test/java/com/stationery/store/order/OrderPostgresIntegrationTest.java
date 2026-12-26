@@ -16,6 +16,7 @@ import java.sql.DriverManager;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
@@ -195,6 +196,48 @@ class OrderPostgresIntegrationTest {
                 .isInstanceOf(InsufficientStockException.class);
 
         assertThat(stockOf(ruler)).isEqualTo(3);
+        assertThat(orderService.findOrdersFor(staff)).isEmpty();
+    }
+
+    @Test
+    void checkoutWaitsForDiscontinuationAndRejectsTheSale() throws Exception {
+        Product product = createProduct(2, 5_000);
+        UserAccount staff = createUser("STAFF");
+        Cart cart = new Cart();
+        cart.addOrUpdateItem(product, Quantity.of(1));
+        var stopped = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var checkoutStarted = new CountDownLatch(1);
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var discontinuation = executor.submit(() -> transaction().executeWithoutResult(status -> {
+                productService.discontinue(product.getId());
+                stopped.countDown();
+                try {
+                    assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(exception);
+                }
+            }));
+            try {
+                assertThat(stopped.await(5, TimeUnit.SECONDS)).isTrue();
+                var checkout = executor.submit(() -> {
+                    checkoutStarted.countDown();
+                    return orderService.checkout(cart, staff, CashPaymentStrategy.CODE);
+                });
+                assertThat(checkoutStarted.await(5, TimeUnit.SECONDS)).isTrue();
+                assertThatThrownBy(() -> checkout.get(500, TimeUnit.MILLISECONDS))
+                        .isInstanceOf(TimeoutException.class);
+                release.countDown();
+                discontinuation.get(5, TimeUnit.SECONDS);
+                assertThatThrownBy(() -> checkout.get(5, TimeUnit.SECONDS))
+                        .hasCauseInstanceOf(ProductDiscontinuedException.class);
+            } finally {
+                release.countDown();
+            }
+        }
+        assertThat(stockOf(product)).isEqualTo(2);
         assertThat(orderService.findOrdersFor(staff)).isEmpty();
     }
 
