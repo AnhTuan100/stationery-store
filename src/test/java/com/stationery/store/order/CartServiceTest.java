@@ -113,6 +113,20 @@ class CartServiceTest {
     }
 
     @Test
+    void updateItemQuantity_preservesCartAndTotalWhenStockIsInsufficient() {
+        var item = cart.addOrUpdateItem(pen, Quantity.of(2)).orElseThrow();
+        when(catalog.findById(pen.getId())).thenReturn(Optional.of(pen));
+        when(productService.isAvailableForSale(pen.getId())).thenReturn(true);
+        when(inventoryService.getCurrentQuantity(pen.getId())).thenReturn(Quantity.of(4));
+
+        assertThatThrownBy(() -> cartService.updateItemQuantity(cart, item.getId(), 5))
+                .isInstanceOf(InsufficientStockException.class);
+
+        assertThat(cart.getItem(item.getId()).orElseThrow().getQuantity()).isEqualTo(Quantity.of(2));
+        assertThat(cartService.calculateTotal(cart)).isEqualTo(Money.of(10_000, "VND"));
+    }
+
+    @Test
     void calculateTotal_returnsZeroVndWhenCartIsEmpty() {
         assertThat(cartService.calculateTotal(cart)).isEqualTo(Money.of(0, "VND"));
     }

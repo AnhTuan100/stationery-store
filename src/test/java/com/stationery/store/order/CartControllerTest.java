@@ -123,6 +123,38 @@ class CartControllerTest {
         verify(cartService, never()).addItem(any(), any(), anyLong());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "0", "-1", "1.5", "abc", "9223372036854775808"})
+    void updateItem_rejectsInvalidInputAndPreservesSavedQuantity(String quantity) throws Exception {
+        Cart cart = new Cart();
+        var item = cart.addOrUpdateItem(pen, Quantity.of(2)).orElseThrow();
+
+        mockMvc.perform(post("/cart/items/{id}/update", item.getId())
+                        .sessionAttr("cart", cart).param("quantity", quantity))
+                .andExpect(redirectedUrl("/cart/view"))
+                .andExpect(flash().attribute("quantityErrorItemId", item.getId()))
+                .andExpect(flash().attributeExists("errorMessage"));
+
+        verify(cartService, never()).updateItemQuantity(any(), any(), anyLong());
+        org.assertj.core.api.Assertions.assertThat(cart.getItem(item.getId()).orElseThrow().getQuantity())
+                .isEqualTo(Quantity.of(2));
+    }
+
+    @Test
+    void updateItem_returnsLineErrorWhenRequestedQuantityExceedsStock() throws Exception {
+        Cart cart = new Cart();
+        var item = cart.addOrUpdateItem(pen, Quantity.of(2)).orElseThrow();
+        when(cartService.updateItemQuantity(cart, item.getId(), 50))
+                .thenThrow(new InsufficientStockException(pen.getId(), 50, 4));
+
+        mockMvc.perform(post("/cart/items/{id}/update", item.getId())
+                        .sessionAttr("cart", cart).param("quantity", "50"))
+                .andExpect(redirectedUrl("/cart/view"))
+                .andExpect(flash().attribute("quantityErrorItemId", item.getId()))
+                .andExpect(flash().attribute("errorMessage", "Không đủ tồn kho: yêu cầu 50 nhưng chỉ còn 4."));
+        org.assertj.core.api.Assertions.assertThat(item.getQuantity()).isEqualTo(Quantity.of(2));
+    }
+
     @Test
     void checkout_clearsCartAndRedirectsToOrderDetailWhenSuccessful() throws Exception {
         Cart cart = new Cart();
