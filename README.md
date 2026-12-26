@@ -41,7 +41,7 @@ Project **không tự đọc file `.env`**. Không ghi credential vào source, R
 }
 ```
 
-Dùng đúng database/schema nhóm đã chuẩn bị. Các lệnh chạy bên dưới dùng `ddl-auto=validate` để kiểm tra cấu trúc có sẵn, không tự cập nhật schema. Không đổi sang `create`, `create-drop`, reset database hay chạy script dữ liệu mẫu trên database chung. Nếu thiếu bảng/cột, trao đổi với nhóm để xử lý schema riêng. Cấu hình mặc định trong source hiện vẫn là `update`, vì vậy cần giữ tham số `validate` khi chạy theo hướng dẫn này.
+Dùng đúng database/schema nhóm đã chuẩn bị. Các lệnh chạy bên dưới dùng `ddl-auto=validate` để kiểm tra cấu trúc có sẵn, không tự cập nhật schema. Không đổi sang `create`, `create-drop`, reset database hay chạy script dữ liệu mẫu trên database chung. Nếu thiếu bảng/cột, trao đổi với nhóm để xử lý schema riêng. Cấu hình mặc định là `validate`. Nếu tự chuẩn bị database thử nghiệm mới, tạo schema `app` rồi chạy ứng dụng một lần với `--spring.jpa.hibernate.ddl-auto=update` trên database riêng đó để tạo bảng. Sau đó bỏ tham số này để quay lại `validate`. Tài khoản thử cần được cấp qua Salespoint.
 
 ## 3. Chạy bằng terminal
 
@@ -51,7 +51,7 @@ Trong thư mục chứa `pom.xml`:
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--spring.jpa.hibernate.ddl-auto=validate"
 ```
 
-Đợi log có `Started StationeryStoreApplication`, mở [trang đăng nhập](http://localhost:8080/login). Đăng nhập bằng tài khoản nhóm đã cấp (`manager` hoặc `staff`); mật khẩu nhận riêng từ nhóm. Sau đăng nhập, ứng dụng mở dashboard theo vai trò. Nhấn **Ctrl+C** để dừng server.
+Đợi log có `Started StationeryStoreApplication`, mở [trang đăng nhập](http://localhost:8080/login). Đăng nhập bằng tài khoản nhóm đã cấp (`tuanmanager` cho vai trò `MANAGER`, `trangstaff` hoặc `nhustaff` cho vai trò `STAFF`); mật khẩu nhận riêng từ nhóm. Sau đăng nhập, ứng dụng mở dashboard theo vai trò. Nhấn **Ctrl+C** để dừng server.
 
 Nếu cổng 8080 đang được dùng, chọn cổng 8081:
 
