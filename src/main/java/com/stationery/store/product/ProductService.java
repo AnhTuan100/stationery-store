@@ -50,7 +50,7 @@ public class ProductService {
     }
 
     public Slice<ProductView> searchPage(String query, int page) {
-        String term = query.strip().toLowerCase(Locale.ROOT)
+        String term = (query == null ? "" : query.strip()).toLowerCase(Locale.ROOT)
                 .replace("!", "!!").replace("%", "!%").replace("_", "!_");
         var matches = searchRepository.search("%" + term + "%",
                 PageRequest.of(page, 20, Sort.by("name", "id")));
