@@ -1,5 +1,6 @@
 package com.stationery.store.product;
 
+import com.stationery.store.inventory.ProductStockLock;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
@@ -18,12 +19,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ProductService {
 
+    private final ProductStockLock productStockLock;
     private final Catalog<Product> catalog;
     private final ProductDetailsRepository detailsRepository;
     private final UniqueInventory<UniqueInventoryItem> inventory;
 
     public ProductService(Catalog<Product> catalog, ProductDetailsRepository detailsRepository,
-            UniqueInventory<UniqueInventoryItem> inventory) {
+            UniqueInventory<UniqueInventoryItem> inventory, ProductStockLock productStockLock) {
+        this.productStockLock = productStockLock;
         this.catalog = catalog;
         this.detailsRepository = detailsRepository;
         this.inventory = inventory;
@@ -86,6 +89,7 @@ public class ProductService {
 
     @Transactional
     public void discontinue(ProductIdentifier id) {
+        productStockLock.lockProduct(id);
         ProductView view = get(id);
         view.details().discontinue();
         detailsRepository.save(view.details());

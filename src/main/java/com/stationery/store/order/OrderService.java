@@ -2,6 +2,8 @@ package com.stationery.store.order;
 
 import com.stationery.store.inventory.InvalidQuantityException;
 import com.stationery.store.inventory.InventoryService;
+import com.stationery.store.inventory.ProductStockLock;
+import java.util.ArrayList;
 import com.stationery.store.product.ProductNotFoundException;
 import com.stationery.store.product.ProductService;
 import java.util.Comparator;
@@ -38,6 +40,7 @@ public class OrderService {
     static final String ZERO_CHARGE_DESCRIPTION = "Phí dịch vụ tại quầy";
 
     private final OrderManagement<Order> orderManagement;
+    private final ProductStockLock productStockLock;
     private final Catalog<Product> catalog;
     private final ProductService productService;
     private final InventoryService inventoryService;
@@ -50,7 +53,8 @@ public class OrderService {
             ProductService productService,
             InventoryService inventoryService,
             PaymentStrategyRegistry paymentStrategyRegistry,
-            UserAccountManagement userAccountManagement) {
+            UserAccountManagement userAccountManagement, ProductStockLock productStockLock) {
+        this.productStockLock = Objects.requireNonNull(productStockLock);
         this.orderManagement = Objects.requireNonNull(orderManagement, "orderManagement must not be null");
         this.catalog = Objects.requireNonNull(catalog, "catalog must not be null");
         this.productService = Objects.requireNonNull(productService, "productService must not be null");
@@ -64,7 +68,7 @@ public class OrderService {
     /**
      * Completes a sales transaction inside a single database transaction:
      * <ol>
-     *   <li>Re-validates cart items against current catalog prices and active status.</li>
+     *   <li>Locks products in identifier order, then validates current prices and active status.</li>
      *   <li>Creates and saves a Salespoint {@link Order} ({@code OPEN}).</li>
      *   <li>Executes simulated payment via {@link SimulatedPaymentStrategy} and calls {@code payOrder} ({@code PAID}).</li>
      *   <li>Acquires pessimistic locks and verifies stock via {@link InventoryService#lockAndVerifyOrderStock(Order)}.</li>
@@ -82,6 +86,12 @@ public class OrderService {
 
         SimulatedPaymentStrategy paymentStrategy = paymentStrategyRegistry.resolve(paymentMethodCode);
         Order order = new Order(cashier.getId(), paymentStrategy.createPaymentMethod());
+
+        var productIds = new ArrayList<ProductIdentifier>();
+        for (CartItem item : cart) {
+            productIds.add(item.getProduct().getId());
+        }
+        productStockLock.lockProductsInOrder(productIds);
 
         for (CartItem item : cart) {
             long quantity = item.getQuantity().getAmount().longValueExact();

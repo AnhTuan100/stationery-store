@@ -1,5 +1,6 @@
 package com.stationery.store.product;
 
+import com.stationery.store.inventory.ProductStockLock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,7 +35,7 @@ class ProductServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ProductService(catalog, details, inventory);
+        service = new ProductService(catalog, details, inventory, org.mockito.Mockito.mock(ProductStockLock.class));
     }
 
     @Test

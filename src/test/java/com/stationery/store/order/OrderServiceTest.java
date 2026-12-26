@@ -1,5 +1,6 @@
 package com.stationery.store.order;
 
+import com.stationery.store.inventory.ProductStockLock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -65,7 +66,7 @@ class OrderServiceTest {
         PaymentStrategyRegistry registry = new PaymentStrategyRegistry(
                 List.of(new CashPaymentStrategy(), new BankTransferPaymentStrategy()));
         orderService = new OrderService(
-                orderManagement, catalog, productService, inventoryService, registry, userAccountManagement);
+                orderManagement, catalog, productService, inventoryService, registry, userAccountManagement, mock(ProductStockLock.class));
 
         pen = new Product("Bút bi TL-027", Money.of(5_000, "VND"));
         notebook = new Product("Vở 200 trang", Money.of(15_000, "VND"));
