@@ -5,6 +5,8 @@ import static org.mockito.Mockito.*;
 
 import com.stationery.store.inventory.InventoryService;
 import com.stationery.store.product.*;
+import com.stationery.store.order.OrderHistoryRepository;
+import org.springframework.data.domain.SliceImpl;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.javamoney.moneta.Money;
@@ -25,7 +27,7 @@ import org.springframework.data.util.Streamable;
 class DashboardServiceTest {
 
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 23, 10, 0);
-    @Mock OrderManagement<Order> orders;
+    @Mock OrderHistoryRepository orders;
     @Mock InventoryService inventory;
     @Mock com.stationery.store.inventory.StockAlertService stockAlerts;
     @Mock ProductService products;
@@ -46,27 +48,30 @@ class DashboardServiceTest {
         when(user.hasRole(Role.of("MANAGER"))).thenReturn(true);
         Order midnight = order("midnight", "staff", NOW.toLocalDate().atStartOfDay(), 12000);
         Order today = order("today", "manager", NOW, 25000);
-        Order yesterday = order("yesterday", "staff", NOW.toLocalDate().atStartOfDay().minusSeconds(1), 9000);
-        Order tomorrow = order("tomorrow", "staff", NOW.toLocalDate().plusDays(1).atStartOfDay(), 1000);
-        when(orders.findBy(OrderStatus.COMPLETED)).thenReturn(Streamable.of(yesterday, midnight, today, tomorrow));
+        when(orders.findByOrderStatusAndDateCreatedGreaterThanEqualAndDateCreatedLessThan(
+                OrderStatus.COMPLETED, NOW.toLocalDate().atStartOfDay(),
+                NOW.toLocalDate().plusDays(1).atStartOfDay())).thenReturn(List.of(midnight, today));
+        when(orders.findByOrderStatus(eq(OrderStatus.COMPLETED), any()))
+                .thenReturn(new SliceImpl<>(List.of(today, midnight)));
 
         var result = dashboard.overviewFor(user);
 
         assertThat(result.manager()).isTrue();
         assertThat(result.ordersToday()).isEqualTo(2);
         assertThat(result.salesToday()).isEqualTo(Money.of(37000, "VND"));
-        verify(orders, never()).findBy(user);
+        verify(orders, never()).findByOrderStatusAndUserAccountIdentifier(any(), any(), any());
     }
 
     @Test
     void staffNeverReceivesAnotherCashiersOrdersOrTotals() {
         when(user.hasRole(Role.of("MANAGER"))).thenReturn(false);
-        when(user.getId()).thenReturn(UserAccount.UserAccountIdentifier.of("staff"));
+        var owner = UserAccount.UserAccountIdentifier.of("staff");
+        when(user.getId()).thenReturn(owner);
         Order own = order("own", "staff", NOW, 15000);
-        Order other = order("other", "manager", NOW, 500000);
-        Order cancelled = mock(Order.class);
-        when(cancelled.getOrderStatus()).thenReturn(OrderStatus.CANCELED);
-        when(orders.findBy(user)).thenReturn(Streamable.of(own, other, cancelled));
+        when(orders.findByOrderStatusAndUserAccountIdentifierAndDateCreatedGreaterThanEqualAndDateCreatedLessThan(
+                eq(OrderStatus.COMPLETED), eq(owner), any(), any())).thenReturn(List.of(own));
+        when(orders.findByOrderStatusAndUserAccountIdentifier(eq(OrderStatus.COMPLETED), eq(owner), any()))
+                .thenReturn(new SliceImpl<>(List.of(own)));
 
         var result = dashboard.overviewFor(user);
 
@@ -74,13 +79,13 @@ class DashboardServiceTest {
         assertThat(result.ordersToday()).isEqualTo(1);
         assertThat(result.salesToday()).isEqualTo(Money.of(15000, "VND"));
         assertThat(result.recentOrders()).extracting(DashboardView.RecentOrder::id).containsExactly("own");
-        verify(orders, never()).findBy(OrderStatus.COMPLETED);
+        verify(orders, never()).findByOrderStatus(any(), any());
     }
 
     @Test
     void emptyDashboardUsesVndZeroAndDoesNotInventActivity() {
         when(user.hasRole(Role.of("MANAGER"))).thenReturn(true);
-        when(orders.findBy(OrderStatus.COMPLETED)).thenReturn(Streamable.empty());
+        when(orders.findByOrderStatus(eq(OrderStatus.COMPLETED), any())).thenReturn(new SliceImpl<>(List.of()));
 
         var result = dashboard.overviewFor(user);
 
@@ -93,7 +98,7 @@ class DashboardServiceTest {
     @Test
     void outOfStockNoticeExcludesDiscontinuedAndAvailableProducts() {
         when(user.hasRole(Role.of("MANAGER"))).thenReturn(true);
-        when(orders.findBy(OrderStatus.COMPLETED)).thenReturn(Streamable.empty());
+        when(orders.findByOrderStatus(eq(OrderStatus.COMPLETED), any())).thenReturn(new SliceImpl<>(List.of()));
         var pen = new Product("Bút bi", Money.of(5000, "VND"));
         var book = new Product("Vở", Money.of(15000, "VND"));
         var old = new Product("Mẫu ngừng bán", Money.of(1000, "VND"));
@@ -120,7 +125,6 @@ class DashboardServiceTest {
 
     private Order order(String id, String cashier, LocalDateTime date, long amount) {
         Order order = mock(Order.class);
-        when(order.getOrderStatus()).thenReturn(OrderStatus.COMPLETED);
         lenient().when(order.getId()).thenReturn(Order.OrderIdentifier.of(id));
         lenient().when(order.getUserAccountIdentifier()).thenReturn(UserAccount.UserAccountIdentifier.of(cashier));
         lenient().when(order.getDateCreated()).thenReturn(date);

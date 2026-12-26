@@ -1,7 +1,6 @@
 package com.stationery.store.order;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -19,6 +18,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 /**
  * Thin MVC controller for browsing order history and inspecting individual orders (FR-12).
@@ -37,9 +37,11 @@ public class OrderController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
-    public String listOrders(@LoggedIn Optional<UserAccount> currentUser, Model model) {
+    public String listOrders(@LoggedIn Optional<UserAccount> currentUser,
+            @RequestParam(defaultValue = "0") int page, Model model) {
         UserAccount user = currentUser.orElseThrow(OrderAccessDeniedException::new);
-        List<Order> orders = orderService.findOrdersFor(user);
+        var orderPage = orderService.findOrdersFor(user, Math.clamp(page, 0, Integer.MAX_VALUE / 20));
+        var orders = orderPage.getContent();
 
         Map<UserAccountIdentifier, String> usernameByAccountId = new LinkedHashMap<>();
         Map<String, String> cashierNames = new LinkedHashMap<>();
@@ -57,6 +59,7 @@ public class OrderController {
         }
 
         model.addAttribute("orders", orders);
+        model.addAttribute("orderPage", orderPage);
         model.addAttribute("cashierNames", cashierNames);
         model.addAttribute("paymentLabels", paymentLabels);
         model.addAttribute("statusLabels", statusLabels);

@@ -35,7 +35,8 @@ class ProductServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ProductService(catalog, details, inventory, org.mockito.Mockito.mock(ProductStockLock.class));
+        service = new ProductService(catalog, details, inventory, org.mockito.Mockito.mock(ProductStockLock.class),
+                org.mockito.Mockito.mock(ProductSearchRepository.class));
     }
 
     @Test

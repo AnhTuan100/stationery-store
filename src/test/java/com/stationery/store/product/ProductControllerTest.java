@@ -63,8 +63,8 @@ class ProductControllerTest {
     void rendersSearchResultsForStaffWithoutManagerActions() throws Exception {
         Product pen = new Product("Bút bi Thiên Long", Money.of(5000, "VND"));
         pen.addCategory("Bút");
-        when(products.search("bút")).thenReturn(List.of(
-                new ProductView(pen, new ProductDetails(pen.getId(), "Thiên Long", "cây"))));
+        when(products.searchPage("bút", 0)).thenReturn(new org.springframework.data.domain.SliceImpl<>(List.of(
+                new ProductView(pen, new ProductDetails(pen.getId(), "Thiên Long", "cây")))));
 
         mvc.perform(get("/products").param("q", "bút"))
                 .andExpect(status().isOk())

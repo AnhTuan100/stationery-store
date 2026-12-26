@@ -25,6 +25,13 @@
             </tr>
         </tbody>
     </table></div></section>
+    <nav class="actions" aria-label="Phân trang sản phẩm" th:if="${productPage.hasPrevious() or productPage.hasNext()}">
+        <a class="button" th:if="${productPage.hasPrevious()}"
+           th:href="@{/products(q=${query},page=${productPage.number - 1})}">Trang trước</a>
+        <span th:text="|Trang ${productPage.number + 1}|">Trang 1</span>
+        <a class="button" th:if="${productPage.hasNext()}"
+           th:href="@{/products(q=${query},page=${productPage.number + 1})}">Trang sau</a>
+    </nav>
 </main>
 <footer th:replace="~{fragments/store :: footer}"></footer>
 </body>

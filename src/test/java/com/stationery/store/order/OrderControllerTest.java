@@ -79,7 +79,7 @@ class OrderControllerTest {
     void listOrders_rendersOwnOrdersForStaff() throws Exception {
         UserAccount staff = mockUser("staff-1", false);
         authenticate("STAFF", staff);
-        when(orderService.findOrdersFor(staff)).thenReturn(List.of(sampleOrder));
+        when(orderService.findOrdersFor(staff, 0)).thenReturn(new org.springframework.data.domain.SliceImpl<>(List.of(sampleOrder)));
         when(orderService.resolveCashierName(sampleOrder)).thenReturn("nhu_staff");
 
         mvc.perform(get("/orders"))
@@ -93,7 +93,7 @@ class OrderControllerTest {
     void listOrders_rendersAllStoreOrdersForManager() throws Exception {
         UserAccount manager = mockUser("manager-1", true);
         authenticate("MANAGER", manager);
-        when(orderService.findOrdersFor(manager)).thenReturn(List.of(sampleOrder));
+        when(orderService.findOrdersFor(manager, 0)).thenReturn(new org.springframework.data.domain.SliceImpl<>(List.of(sampleOrder)));
         when(orderService.resolveCashierName(sampleOrder)).thenReturn("nhu_staff");
 
         mvc.perform(get("/orders"))
@@ -142,7 +142,7 @@ class OrderControllerTest {
         secondOrder.addOrderLine(pen, Quantity.of(1));
         secondOrder.addChargeLine(Money.of(0, "VND"), OrderService.ZERO_CHARGE_DESCRIPTION);
 
-        when(orderService.findOrdersFor(manager)).thenReturn(List.of(sampleOrder, secondOrder));
+        when(orderService.findOrdersFor(manager, 0)).thenReturn(new org.springframework.data.domain.SliceImpl<>(List.of(sampleOrder, secondOrder)));
         when(orderService.resolveCashierName(any(Order.class))).thenReturn("nhu_staff");
 
         mvc.perform(get("/orders"))

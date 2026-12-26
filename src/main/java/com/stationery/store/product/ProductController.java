@@ -32,8 +32,11 @@ public class ProductController {
     @GetMapping
     @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
     public String list(@RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "0") int page,
             @LoggedIn Optional<UserAccount> currentUser, Model model) {
-        model.addAttribute("products", products.search(q));
+        var productPage = products.searchPage(q, Math.clamp(page, 0, Integer.MAX_VALUE / 20));
+        model.addAttribute("products", productPage.getContent());
+        model.addAttribute("productPage", productPage);
         model.addAttribute("query", q);
         model.addAttribute("canManage", currentUser.map(user -> user.hasRole(Role.of("MANAGER"))).orElse(false));
         return "product/list";
