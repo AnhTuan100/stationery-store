@@ -144,7 +144,7 @@ public class OrderService {
                 Sort.Order.desc("dateCreated"), Sort.Order.desc("orderIdentifier")));
         var orders = currentUser.hasRole(MANAGER_ROLE)
                 ? history.findByOrderStatus(OrderStatus.COMPLETED, pageable)
-                : history.findByUserAccountIdentifier(currentUser.getId(), pageable);
+                : history.findByOrderStatusAndUserAccountIdentifier(OrderStatus.COMPLETED, currentUser.getId(), pageable);
         return orders.map(this::initializeCollections);
     }
 

@@ -183,7 +183,7 @@ class OrderServiceTest {
         Order otherOrder = new Order(UserAccountIdentifier.of("staff-2"), Cash.CASH);
 
         when(history.findByOrderStatus(eq(OrderStatus.COMPLETED), any())).thenReturn(new SliceImpl<>(List.of(staffOrder, otherOrder)));
-        when(history.findByUserAccountIdentifier(eq(staffOrder.getUserAccountIdentifier()), any())).thenReturn(new SliceImpl<>(List.of(staffOrder)));
+        when(history.findByOrderStatusAndUserAccountIdentifier(eq(OrderStatus.COMPLETED), eq(staffOrder.getUserAccountIdentifier()), any())).thenReturn(new SliceImpl<>(List.of(staffOrder)));
 
         assertThat(orderService.findOrdersFor(managerUser, 0).getContent()).containsExactlyInAnyOrder(staffOrder, otherOrder);
         assertThat(orderService.findOrdersFor(staffUser, 0).getContent()).containsExactly(staffOrder);
