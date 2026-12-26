@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import org.salespointframework.useraccount.UserAccount.UserAccountIdentifier;
 import org.salespointframework.order.Order;
 import org.salespointframework.order.Order.OrderIdentifier;
 import org.salespointframework.order.OrderStatus;
@@ -40,13 +41,17 @@ public class OrderController {
         UserAccount user = currentUser.orElseThrow(OrderAccessDeniedException::new);
         List<Order> orders = orderService.findOrdersFor(user);
 
+        Map<UserAccountIdentifier, String> usernameByAccountId = new LinkedHashMap<>();
         Map<String, String> cashierNames = new LinkedHashMap<>();
         Map<String, String> paymentLabels = new LinkedHashMap<>();
         Map<String, String> statusLabels = new LinkedHashMap<>();
 
         for (Order order : orders) {
             String key = order.getId().toString();
-            cashierNames.put(key, orderService.resolveCashierName(order));
+            String cashierName = usernameByAccountId.computeIfAbsent(
+                    order.getUserAccountIdentifier(),
+                    ignored -> orderService.resolveCashierName(order));
+            cashierNames.put(key, cashierName);
             paymentLabels.put(key, formatPaymentMethod(order));
             statusLabels.put(key, formatOrderStatus(order.getOrderStatus()));
         }

@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import org.salespointframework.catalog.Product.ProductIdentifier;
+import org.salespointframework.inventory.UniqueInventoryItem;
 import org.salespointframework.order.Cart;
 import org.salespointframework.order.Order;
 import org.salespointframework.order.OrderCompletionFailure;
@@ -74,11 +75,10 @@ public class CartController {
                 .toList();
 
         Map<String, Long> stockByProductId = new LinkedHashMap<>();
-        for (ProductView view : activeProducts) {
-            long available = inventoryService.getCurrentQuantity(view.product().getId())
-                    .getAmount()
-                    .longValueExact();
-            stockByProductId.put(view.product().getId().toString(), available);
+        for (UniqueInventoryItem item : inventoryService.findAllItems()) {
+            stockByProductId.put(
+                    item.getProduct().getId().toString(),
+                    item.getQuantity().getAmount().longValueExact());
         }
 
         model.addAttribute("products", activeProducts);
