@@ -196,7 +196,7 @@ class OrderPostgresIntegrationTest {
                 .isInstanceOf(InsufficientStockException.class);
 
         assertThat(stockOf(ruler)).isEqualTo(3);
-        assertThat(orderService.findOrdersFor(staff)).isEmpty();
+        assertThat(orderService.findOrdersFor(staff, 0).getContent()).isEmpty();
     }
 
     @Test
@@ -238,7 +238,7 @@ class OrderPostgresIntegrationTest {
             }
         }
         assertThat(stockOf(product)).isEqualTo(2);
-        assertThat(orderService.findOrdersFor(staff)).isEmpty();
+        assertThat(orderService.findOrdersFor(staff, 0).getContent()).isEmpty();
     }
 
     @Test
@@ -254,7 +254,7 @@ class OrderPostgresIntegrationTest {
                 .isInstanceOf(ProductDiscontinuedException.class);
 
         assertThat(stockOf(eraser)).isEqualTo(5);
-        assertThat(orderService.findOrdersFor(staff)).isEmpty();
+        assertThat(orderService.findOrdersFor(staff, 0).getContent()).isEmpty();
     }
 
     @Test
@@ -295,8 +295,55 @@ class OrderPostgresIntegrationTest {
         }
 
         assertThat(stockOf(lastPen)).isZero();
-        int totalOrders = orderService.findOrdersFor(staff1).size() + orderService.findOrdersFor(staff2).size();
+        int totalOrders = orderService.findOrdersFor(staff1, 0).getContent().size() + orderService.findOrdersFor(staff2, 0).getContent().size();
         assertThat(totalOrders).isEqualTo(1);
+    }
+
+    @Test
+    void orderHistoryPaginatesWithinTheCashiersOwnOrders() {
+        Product pen = createProduct(25, 5_000);
+        UserAccount owner = createUser("STAFF");
+        UserAccount other = createUser("STAFF");
+        var cart = new Cart();
+        cart.addOrUpdateItem(pen, Quantity.of(1));
+        for (int i = 0; i < 21; i++) {
+            orderService.checkout(cart, owner, CashPaymentStrategy.CODE);
+        }
+        orderService.checkout(cart, other, CashPaymentStrategy.CODE);
+
+        var first = orderService.findOrdersFor(owner, 0);
+        var last = orderService.findOrdersFor(owner, 1);
+
+        assertThat(first.getContent()).hasSize(20);
+        assertThat(first.hasNext()).isTrue();
+        assertThat(last.getContent()).hasSize(1);
+        assertThat(last.hasNext()).isFalse();
+        assertThat(first.getContent()).allMatch(order -> order.getUserAccountIdentifier().equals(owner.getId()));
+        assertThat(last.getContent().getFirst().getUserAccountIdentifier()).isEqualTo(owner.getId());
+        assertThat(first.getContent()).extracting(Order::getId)
+                .doesNotContain(last.getContent().getFirst().getId());
+    }
+
+    @Test
+    void catalogSearchFiltersBeforePaginatingAndSupportsPartialProductCodes() {
+        String name = "TEST-SEARCH-" + UUID.randomUUID();
+        var product = transaction().execute(status -> {
+            for (int i = 0; i < 20; i++) {
+                catalog.save(new Product(name + " " + i, Money.of(5_000, "VND")));
+            }
+            return catalog.save(new Product(name + " Z", Money.of(5_000, "VND")));
+        });
+
+        var first = productService.searchPage(name, 0);
+        var last = productService.searchPage(name, 1);
+        var byCode = productService.searchPage(product.getId().toString().substring(0, 8), 0);
+
+        assertThat(first.getContent()).hasSize(20);
+        assertThat(first.hasNext()).isTrue();
+        assertThat(last.getContent()).singleElement().satisfies(view ->
+                assertThat(view.product().getId()).isEqualTo(product.getId()));
+        assertThat(byCode.getContent()).anyMatch(view -> view.product().getId().equals(product.getId()));
+        assertThat(productService.searchPage(name + "%", 0).getContent()).isEmpty();
     }
 
     @Test
@@ -314,8 +361,8 @@ class OrderPostgresIntegrationTest {
         cartB.addOrUpdateItem(pen, Quantity.of(2));
         Order orderB = orderService.checkout(cartB, staffB, BankTransferPaymentStrategy.CODE);
 
-        assertThat(orderService.findOrdersFor(staffA)).extracting(Order::getId).containsExactly(orderA.getId());
-        assertThat(orderService.findOrdersFor(manager))
+        assertThat(orderService.findOrdersFor(staffA, 0).getContent()).extracting(Order::getId).containsExactly(orderA.getId());
+        assertThat(orderService.findOrdersFor(manager, 0).getContent())
                 .extracting(Order::getId)
                 .contains(orderA.getId(), orderB.getId());
         assertThatThrownBy(() -> orderService.getOrderFor(orderB.getId(), staffA))

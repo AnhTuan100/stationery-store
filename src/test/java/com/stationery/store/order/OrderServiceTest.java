@@ -4,6 +4,7 @@ import com.stationery.store.inventory.ProductStockLock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -35,7 +36,7 @@ import org.salespointframework.useraccount.Role;
 import org.salespointframework.useraccount.UserAccount;
 import org.salespointframework.useraccount.UserAccount.UserAccountIdentifier;
 import org.salespointframework.useraccount.UserAccountManagement;
-import org.springframework.data.util.Streamable;
+import org.springframework.data.domain.SliceImpl;
 
 @ExtendWith(MockitoExtension.class)
 class OrderServiceTest {
@@ -55,6 +56,9 @@ class OrderServiceTest {
     @Mock
     private UserAccountManagement userAccountManagement;
 
+    @Mock
+    private OrderHistoryRepository history;
+
     private OrderService orderService;
     private Product pen;
     private Product notebook;
@@ -66,7 +70,7 @@ class OrderServiceTest {
         PaymentStrategyRegistry registry = new PaymentStrategyRegistry(
                 List.of(new CashPaymentStrategy(), new BankTransferPaymentStrategy()));
         orderService = new OrderService(
-                orderManagement, catalog, productService, inventoryService, registry, userAccountManagement, mock(ProductStockLock.class));
+                orderManagement, catalog, productService, inventoryService, registry, userAccountManagement, mock(ProductStockLock.class), history);
 
         pen = new Product("Bút bi TL-027", Money.of(5_000, "VND"));
         notebook = new Product("Vở 200 trang", Money.of(15_000, "VND"));
@@ -178,11 +182,11 @@ class OrderServiceTest {
         Order staffOrder = new Order(staffUser.getId(), Cash.CASH);
         Order otherOrder = new Order(UserAccountIdentifier.of("staff-2"), Cash.CASH);
 
-        when(orderManagement.findBy(OrderStatus.COMPLETED)).thenReturn(Streamable.of(staffOrder, otherOrder));
-        when(orderManagement.findBy(staffUser)).thenReturn(Streamable.of(staffOrder));
+        when(history.findByOrderStatus(eq(OrderStatus.COMPLETED), any())).thenReturn(new SliceImpl<>(List.of(staffOrder, otherOrder)));
+        when(history.findByUserAccountIdentifier(eq(staffOrder.getUserAccountIdentifier()), any())).thenReturn(new SliceImpl<>(List.of(staffOrder)));
 
-        assertThat(orderService.findOrdersFor(managerUser)).containsExactlyInAnyOrder(staffOrder, otherOrder);
-        assertThat(orderService.findOrdersFor(staffUser)).containsExactly(staffOrder);
+        assertThat(orderService.findOrdersFor(managerUser, 0).getContent()).containsExactlyInAnyOrder(staffOrder, otherOrder);
+        assertThat(orderService.findOrdersFor(staffUser, 0).getContent()).containsExactly(staffOrder);
     }
 
     @Test

@@ -48,6 +48,13 @@
             </table>
         </div>
     </section>
+    <nav class="actions" aria-label="Phân trang đơn hàng" th:if="${orderPage.hasPrevious() or orderPage.hasNext()}">
+        <a class="button" th:if="${orderPage.hasPrevious()}"
+           th:href="@{/orders(page=${orderPage.number - 1})}">Trang trước</a>
+        <span th:text="|Trang ${orderPage.number + 1}|">Trang 1</span>
+        <a class="button" th:if="${orderPage.hasNext()}"
+           th:href="@{/orders(page=${orderPage.number + 1})}">Trang sau</a>
+    </nav>
 </main>
 <footer th:replace="~{fragments/store :: footer}"></footer>
 </body>

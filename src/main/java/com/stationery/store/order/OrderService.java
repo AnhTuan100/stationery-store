@@ -3,10 +3,9 @@ package com.stationery.store.order;
 import com.stationery.store.inventory.InvalidQuantityException;
 import com.stationery.store.inventory.InventoryService;
 import com.stationery.store.inventory.ProductStockLock;
-import java.util.ArrayList;
 import com.stationery.store.product.ProductNotFoundException;
 import com.stationery.store.product.ProductService;
-import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import javax.money.MonetaryAmount;
@@ -24,6 +23,9 @@ import org.salespointframework.quantity.Quantity;
 import org.salespointframework.useraccount.Role;
 import org.salespointframework.useraccount.UserAccount;
 import org.salespointframework.useraccount.UserAccountManagement;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +41,7 @@ public class OrderService {
     private static final MonetaryAmount ZERO_VND = Money.of(0, "VND");
     static final String ZERO_CHARGE_DESCRIPTION = "Phí dịch vụ tại quầy";
 
+    private final OrderHistoryRepository history;
     private final OrderManagement<Order> orderManagement;
     private final ProductStockLock productStockLock;
     private final Catalog<Product> catalog;
@@ -53,7 +56,9 @@ public class OrderService {
             ProductService productService,
             InventoryService inventoryService,
             PaymentStrategyRegistry paymentStrategyRegistry,
-            UserAccountManagement userAccountManagement, ProductStockLock productStockLock) {
+            UserAccountManagement userAccountManagement, ProductStockLock productStockLock,
+            OrderHistoryRepository history) {
+        this.history = Objects.requireNonNull(history);
         this.productStockLock = Objects.requireNonNull(productStockLock);
         this.orderManagement = Objects.requireNonNull(orderManagement, "orderManagement must not be null");
         this.catalog = Objects.requireNonNull(catalog, "catalog must not be null");
@@ -133,20 +138,16 @@ public class OrderService {
      * Lists orders visible to the authenticated user (FR-12):
      * managers view all completed store orders; staff view only their own orders.
      */
-    public List<Order> findOrdersFor(UserAccount currentUser) {
+    public Slice<Order> findOrdersFor(UserAccount currentUser, int page) {
         Objects.requireNonNull(currentUser, "currentUser must not be null");
-
-        List<Order> results = currentUser.hasRole(MANAGER_ROLE)
-                ? orderManagement.findBy(OrderStatus.COMPLETED).toList()
-                : orderManagement.findBy(currentUser).toList();
-
-        return results.stream()
-                .map(this::initializeCollections)
-                .sorted(Comparator.comparing(
-                        Order::getDateCreated,
-                        Comparator.nullsLast(Comparator.reverseOrder())))
-                .toList();
+        var pageable = PageRequest.of(page, 20, Sort.by(
+                Sort.Order.desc("dateCreated"), Sort.Order.desc("orderIdentifier")));
+        var orders = currentUser.hasRole(MANAGER_ROLE)
+                ? history.findByOrderStatus(OrderStatus.COMPLETED, pageable)
+                : history.findByUserAccountIdentifier(currentUser.getId(), pageable);
+        return orders.map(this::initializeCollections);
     }
+
     /**
      * Loads a single order after verifying server-side role ownership (FR-12, NFR-03).
      */

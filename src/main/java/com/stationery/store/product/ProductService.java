@@ -12,6 +12,10 @@ import org.salespointframework.catalog.Product;
 import org.salespointframework.catalog.Product.ProductIdentifier;
 import org.salespointframework.inventory.UniqueInventory;
 import org.salespointframework.inventory.UniqueInventoryItem;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
+import org.springframework.data.domain.SliceImpl;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,11 +25,14 @@ public class ProductService {
 
     private final ProductStockLock productStockLock;
     private final Catalog<Product> catalog;
+    private final ProductSearchRepository searchRepository;
     private final ProductDetailsRepository detailsRepository;
     private final UniqueInventory<UniqueInventoryItem> inventory;
 
     public ProductService(Catalog<Product> catalog, ProductDetailsRepository detailsRepository,
-            UniqueInventory<UniqueInventoryItem> inventory, ProductStockLock productStockLock) {
+            UniqueInventory<UniqueInventoryItem> inventory, ProductStockLock productStockLock,
+            ProductSearchRepository searchRepository) {
+        this.searchRepository = searchRepository;
         this.productStockLock = productStockLock;
         this.catalog = catalog;
         this.detailsRepository = detailsRepository;
@@ -39,6 +46,18 @@ public class ProductService {
                         || product.getName().toLowerCase(Locale.ROOT).contains(term)
                         || product.getId().toString().toLowerCase(Locale.ROOT).contains(term))
                 .toList();
+        return productViews(matching);
+    }
+
+    public Slice<ProductView> searchPage(String query, int page) {
+        String term = query.strip().toLowerCase(Locale.ROOT)
+                .replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        var matches = searchRepository.search("%" + term + "%",
+                PageRequest.of(page, 20, Sort.by("name", "id")));
+        return new SliceImpl<>(productViews(matches.getContent()), matches.getPageable(), matches.hasNext());
+    }
+
+    private List<ProductView> productViews(List<Product> matching) {
         if (matching.isEmpty()) return List.of();
         var ids = matching.stream().map(product -> product.getId().toString()).toList();
         var detailsById = detailsRepository.findAllById(ids).stream()
