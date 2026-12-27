@@ -35,6 +35,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.ResponseBody;
+import jakarta.servlet.http.HttpServletResponse;
 /**
  * Thin MVC controller managing the session-scoped Salespoint {@link Cart}
  * and simulated checkout flow (FR-07, FR-08, FR-09, FR-10, FR-11).
@@ -106,7 +107,9 @@ public class CartController {
     @ResponseBody
     @PreAuthorize("hasRole('STAFF')")
     public Map<String, ProductAvailability> availability(
-            @RequestParam(name = "productIds", required = false) List<String> productIds) {
+            @RequestParam(name = "productIds", required = false) List<String> productIds,
+            HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
         Map<String, Long> stockByProductId = new LinkedHashMap<>();
         for (UniqueInventoryItem item : inventoryService.findAllItems()) {
             stockByProductId.put(

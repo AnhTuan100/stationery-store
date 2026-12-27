@@ -55,6 +55,8 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import java.util.Set;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+
 @ExtendWith(MockitoExtension.class)
 class CartControllerTest {
 
@@ -385,6 +387,7 @@ class CartControllerTest {
         mockMvc.perform(get("/cart/availability")
                         .param("productIds", pen.getId().toString(), discontinuedPen.getId().toString()))
                 .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$['" + pen.getId() + "'].stock").value(7))
                 .andExpect(jsonPath("$['" + pen.getId() + "'].active").value(true))
                 .andExpect(jsonPath("$['" + discontinuedPen.getId() + "'].stock").value(3))

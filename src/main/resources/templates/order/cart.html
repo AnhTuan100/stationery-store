@@ -28,6 +28,9 @@
                     <h2 id="catalog-title">Chọn sản phẩm bán hàng</h2>
                     <button type="button" class="button button-small" data-refresh-stock>Làm mới tồn</button>
                 </div>
+                <p class="search-status muted" role="status" aria-live="polite" data-stock-status>
+                    Tự cập nhật tồn kho mỗi 5 giây.
+                </p>
                 <form class="sales-search" th:action="@{/cart}" method="get" role="search" data-live-search="sales-products">
                     <label for="q">Tên hoặc mã sản phẩm</label>
                     <div class="sales-search-controls">
