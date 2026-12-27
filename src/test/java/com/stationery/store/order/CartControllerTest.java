@@ -1,10 +1,12 @@
 package com.stationery.store.order;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -22,6 +24,9 @@ import com.stationery.store.product.ProductService;
 import com.stationery.store.product.ProductView;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.javamoney.moneta.Money;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +36,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.salespointframework.catalog.Product;
+import org.salespointframework.inventory.UniqueInventoryItem;
 import org.salespointframework.order.Cart;
 import org.salespointframework.order.Order;
 import org.salespointframework.payment.Cash;
@@ -39,14 +45,14 @@ import org.salespointframework.useraccount.UserAccount;
 import org.salespointframework.useraccount.UserAccount.UserAccountIdentifier;
 import org.salespointframework.useraccount.web.LoggedIn;
 import org.springframework.core.MethodParameter;
+import org.springframework.data.util.Streamable;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
-import org.salespointframework.inventory.UniqueInventoryItem;
-import org.springframework.data.util.Streamable;
+import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
 @ExtendWith(MockitoExtension.class)
 class CartControllerTest {
@@ -79,6 +85,7 @@ class CartControllerTest {
 
         pen = new Product("Bút bi TL-027", Money.of(5_000, "VND"));
     }
+
     @Test
     void viewCart_rendersActiveProductsAndCartSummary() throws Exception {
         ProductDetails activeDetails = new ProductDetails(pen.getId(), "Thiên Long", "cây");
@@ -92,7 +99,8 @@ class CartControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("order/cart"))
                 .andExpect(model().attributeExists(
-                        "products", "stockByProductId", "cartItems", "cartTotal", "paymentStrategies"));
+                        "products", "stockByProductId", "cartItems", "cartTotal",
+                        "paymentStrategies", "checkoutToken"));
 
         verify(inventoryService).findAllItems();
         verify(inventoryService, never()).getCurrentQuantity(any());
@@ -136,7 +144,7 @@ class CartControllerTest {
                 .andExpect(flash().attributeExists("errorMessage"));
 
         verify(cartService, never()).updateItemQuantity(any(), any(), anyLong());
-        org.assertj.core.api.Assertions.assertThat(cart.getItem(item.getId()).orElseThrow().getQuantity())
+        assertThat(cart.getItem(item.getId()).orElseThrow().getQuantity())
                 .isEqualTo(Quantity.of(2));
     }
 
@@ -152,20 +160,23 @@ class CartControllerTest {
                 .andExpect(redirectedUrl("/cart/view"))
                 .andExpect(flash().attribute("quantityErrorItemId", item.getId()))
                 .andExpect(flash().attribute("errorMessage", "Không đủ tồn kho: yêu cầu 50 nhưng chỉ còn 4."));
-        org.assertj.core.api.Assertions.assertThat(item.getQuantity()).isEqualTo(Quantity.of(2));
+        assertThat(item.getQuantity()).isEqualTo(Quantity.of(2));
     }
 
     @Test
     void checkout_clearsCartAndRedirectsToOrderDetailWhenSuccessful() throws Exception {
         Cart cart = new Cart();
         cart.addOrUpdateItem(pen, Quantity.of(2));
+        CartCheckoutState state = new CartCheckoutState();
         Order completed = new Order(staffUser.getId(), Cash.CASH);
 
         when(orderService.checkout(cart, staffUser, CashPaymentStrategy.CODE)).thenReturn(completed);
 
         mockMvc.perform(post("/cart/checkout")
                         .sessionAttr("cart", cart)
-                        .param("paymentMethodCode", CashPaymentStrategy.CODE))
+                        .sessionAttr("cartCheckoutState", state)
+                        .param("paymentMethodCode", CashPaymentStrategy.CODE)
+                        .param("checkoutToken", state.getCurrentToken()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/orders/" + completed.getId()))
                 .andExpect(flash().attributeExists("successMessage"));
@@ -177,17 +188,139 @@ class CartControllerTest {
     void checkout_keepsCartIntactAndFlashesErrorWhenStockIsInsufficient() throws Exception {
         Cart cart = new Cart();
         cart.addOrUpdateItem(pen, Quantity.of(10));
+        CartCheckoutState state = new CartCheckoutState();
 
         when(orderService.checkout(cart, staffUser, CashPaymentStrategy.CODE))
                 .thenThrow(new InsufficientStockException(pen.getId(), 10L, 4L));
 
         mockMvc.perform(post("/cart/checkout")
                         .sessionAttr("cart", cart)
-                        .param("paymentMethodCode", CashPaymentStrategy.CODE))
+                        .sessionAttr("cartCheckoutState", state)
+                        .param("paymentMethodCode", CashPaymentStrategy.CODE)
+                        .param("checkoutToken", state.getCurrentToken()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/cart/view"))
                 .andExpect(flash().attributeExists("errorMessage"));
 
+        verify(cartService, never()).clear(any());
+    }
+
+    @Test
+    void checkout_keepsCartIntactAndFlashesErrorWhenProductPriceIsInvalid() throws Exception {
+        Cart cart = new Cart();
+        cart.addOrUpdateItem(pen, Quantity.of(2));
+        CartCheckoutState state = new CartCheckoutState();
+
+        when(orderService.checkout(cart, staffUser, CashPaymentStrategy.CODE))
+                .thenThrow(new InvalidProductPriceException(pen.getId(), pen.getName()));
+
+        mockMvc.perform(post("/cart/checkout")
+                        .sessionAttr("cart", cart)
+                        .sessionAttr("cartCheckoutState", state)
+                        .param("paymentMethodCode", CashPaymentStrategy.CODE)
+                        .param("checkoutToken", state.getCurrentToken()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/cart/view"))
+                .andExpect(flash().attribute("errorMessage",
+                        "Giá sản phẩm \"Bút bi TL-027\" chưa hợp lệ, vui lòng liên hệ quản lý."));
+
+        verify(cartService, never()).clear(any());
+    }
+
+    @Test
+    void checkout_concurrentDuplicateSubmissionsForSameCartOnlyCreateOneOrder() throws Exception {
+        CartController controller = new CartController(cartService, orderService, productService, inventoryService);
+        Cart cart = new Cart();
+        cart.addOrUpdateItem(pen, Quantity.of(2));
+        CartCheckoutState state = new CartCheckoutState();
+        String token = state.getCurrentToken();
+        Order completed = new Order(staffUser.getId(), Cash.CASH);
+
+        CountDownLatch insideCheckout = new CountDownLatch(1);
+        CountDownLatch releaseCheckout = new CountDownLatch(1);
+        when(orderService.checkout(cart, staffUser, CashPaymentStrategy.CODE)).thenAnswer(inv -> {
+            insideCheckout.countDown();
+            assertThat(releaseCheckout.await(5, TimeUnit.SECONDS)).isTrue();
+            return completed;
+        });
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> controller.checkout(
+                    CashPaymentStrategy.CODE, token, cart, state, Optional.of(staffUser),
+                    new RedirectAttributesModelMap()));
+            assertThat(insideCheckout.await(5, TimeUnit.SECONDS)).isTrue();
+
+            var second = executor.submit(() -> controller.checkout(
+                    CashPaymentStrategy.CODE, token, cart, state, Optional.of(staffUser),
+                    new RedirectAttributesModelMap()));
+            Thread.sleep(100);
+            assertThat(second.isDone()).isFalse();
+            releaseCheckout.countDown();
+
+            assertThat(first.get(5, TimeUnit.SECONDS)).isEqualTo("redirect:/orders/" + completed.getId());
+            assertThat(second.get(5, TimeUnit.SECONDS)).isEqualTo("redirect:/orders/" + completed.getId());
+        }
+
+        verify(orderService, times(1)).checkout(cart, staffUser, CashPaymentStrategy.CODE);
+        verify(cartService, times(1)).clear(cart);
+    }
+
+    @Test
+    void checkout_twoDifferentSessionsCanSellInParallelWithoutBlockingEachOther() throws Exception {
+        CartController controller = new CartController(cartService, orderService, productService, inventoryService);
+        UserAccount staffB = mock(UserAccount.class);
+        Cart cartA = new Cart();
+        Cart cartB = new Cart();
+        cartA.addOrUpdateItem(pen, Quantity.of(1));
+        cartB.addOrUpdateItem(pen, Quantity.of(1));
+        CartCheckoutState stateA = new CartCheckoutState();
+        CartCheckoutState stateB = new CartCheckoutState();
+        Order orderA = new Order(staffUser.getId(), Cash.CASH);
+        Order orderB = new Order(UserAccountIdentifier.of("staff-2"), Cash.CASH);
+
+        CountDownLatch bothEntered = new CountDownLatch(2);
+        when(orderService.checkout(eq(cartA), eq(staffUser), eq(CashPaymentStrategy.CODE))).thenAnswer(inv -> {
+            bothEntered.countDown();
+            assertThat(bothEntered.await(5, TimeUnit.SECONDS)).isTrue();
+            return orderA;
+        });
+        when(orderService.checkout(eq(cartB), eq(staffB), eq(CashPaymentStrategy.CODE))).thenAnswer(inv -> {
+            bothEntered.countDown();
+            assertThat(bothEntered.await(5, TimeUnit.SECONDS)).isTrue();
+            return orderB;
+        });
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var futureA = executor.submit(() -> controller.checkout(
+                    CashPaymentStrategy.CODE, stateA.getCurrentToken(), cartA, stateA,
+                    Optional.of(staffUser), new RedirectAttributesModelMap()));
+            var futureB = executor.submit(() -> controller.checkout(
+                    CashPaymentStrategy.CODE, stateB.getCurrentToken(), cartB, stateB,
+                    Optional.of(staffB), new RedirectAttributesModelMap()));
+
+            assertThat(futureA.get(5, TimeUnit.SECONDS)).isEqualTo("redirect:/orders/" + orderA.getId());
+            assertThat(futureB.get(5, TimeUnit.SECONDS)).isEqualTo("redirect:/orders/" + orderB.getId());
+        }
+    }
+
+    @Test
+    void checkout_rejectsStaleTokenWithoutCreatingOrderOrClearingCart() throws Exception {
+        Cart cart = new Cart();
+        cart.addOrUpdateItem(pen, Quantity.of(2));
+        CartCheckoutState state = new CartCheckoutState();
+        String staleToken = state.getCurrentToken();
+        state.markCartModified();
+
+        mockMvc.perform(post("/cart/checkout")
+                        .sessionAttr("cart", cart)
+                        .sessionAttr("cartCheckoutState", state)
+                        .param("paymentMethodCode", CashPaymentStrategy.CODE)
+                        .param("checkoutToken", staleToken))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/cart/view"))
+                .andExpect(flash().attributeExists("errorMessage"));
+
+        verify(orderService, never()).checkout(any(), any(), any());
         verify(cartService, never()).clear(any());
     }
 

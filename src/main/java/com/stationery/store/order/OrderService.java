@@ -113,7 +113,7 @@ public class OrderService {
                 throw new ProductDiscontinuedException(productId, freshProduct.getName());
             }
             if (freshProduct.getPrice() == null || !freshProduct.getPrice().isPositive()) {
-                throw new IllegalArgumentException("Giá bán sản phẩm không hợp lệ: " + freshProduct.getName());
+                throw new InvalidProductPriceException(productId, freshProduct.getName());
             }
 
             // OrderLine captures productName and price snapshot at the time of sale.

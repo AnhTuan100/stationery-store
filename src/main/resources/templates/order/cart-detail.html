@@ -30,8 +30,7 @@
                 <li class="sales-product" th:each="item : ${cartItems}">
                     <div class="sales-product-name">
                         <h3 th:text="${item.product.name}">Tên sản phẩm</h3>
-                        <p th:text="|Đơn giá: ${#numbers.formatDecimal(item.product.price.number, 0, 'POINT', 0, 'COMMA')} ₫|">Đơn giá</p>
-                    </div>
+                        <p th:text="'Đơn giá: ' + ${#numbers.formatDecimal(item.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">Đơn giá</p>                    </div>
                     <div class="sales-product-price">
                         <span>Thành tiền</span>
                         <strong th:text="${#numbers.formatDecimal(item.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</strong>
@@ -66,6 +65,7 @@
                 <div class="sales-total"><dt>Tổng cộng</dt><dd th:text="${#numbers.formatDecimal(cartTotal.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</dd></div>
             </dl>
             <form class="sales-payment" th:if="${!#lists.isEmpty(cartItems)}" th:action="@{/cart/checkout}" method="post">
+                <input type="hidden" name="checkoutToken" th:value="${checkoutToken}">
                 <div class="field">
                     <label for="paymentMethodCode">Phương thức (mô phỏng)</label>
                     <select id="paymentMethodCode" name="paymentMethodCode" required>
