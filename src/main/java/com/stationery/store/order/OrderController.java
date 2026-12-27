@@ -4,13 +4,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import org.salespointframework.useraccount.UserAccount.UserAccountIdentifier;
 import org.salespointframework.order.Order;
 import org.salespointframework.order.Order.OrderIdentifier;
 import org.salespointframework.order.OrderStatus;
-import org.salespointframework.payment.Cash;
 import org.salespointframework.useraccount.Role;
 import org.salespointframework.useraccount.UserAccount;
+import org.salespointframework.useraccount.UserAccount.UserAccountIdentifier;
 import org.salespointframework.useraccount.web.LoggedIn;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
@@ -35,10 +34,13 @@ public class OrderController {
         this.orderService = Objects.requireNonNull(orderService, "orderService must not be null");
     }
 
+    /**
+     * Renders paginated completed order history scoped by role (FR-12).
+     */
     @GetMapping
     @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
     public String listOrders(@LoggedIn Optional<UserAccount> currentUser,
-            @RequestParam(defaultValue = "0") int page, Model model) {
+                             @RequestParam(defaultValue = "0") int page, Model model) {
         UserAccount user = currentUser.orElseThrow(OrderAccessDeniedException::new);
         var orderPage = orderService.findOrdersFor(user, Math.clamp(page, 0, Integer.MAX_VALUE / 20));
         var orders = orderPage.getContent();
@@ -54,7 +56,7 @@ public class OrderController {
                     order.getUserAccountIdentifier(),
                     ignored -> orderService.resolveCashierName(order));
             cashierNames.put(key, cashierName);
-            paymentLabels.put(key, formatPaymentMethod(order));
+            paymentLabels.put(key, orderService.formatPaymentMethod(order));
             statusLabels.put(key, formatOrderStatus(order.getOrderStatus()));
         }
 
@@ -67,6 +69,9 @@ public class OrderController {
         return "order/list";
     }
 
+    /**
+     * Renders a single completed order's details after verifying server-side access control (FR-12, NFR-03).
+     */
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
     public String viewOrder(
@@ -79,23 +84,11 @@ public class OrderController {
         model.addAttribute("order", order);
         model.addAttribute("lines", orderService.toLineViews(order));
         model.addAttribute("cashierName", orderService.resolveCashierName(order));
-        model.addAttribute("paymentLabel", formatPaymentMethod(order));
+        model.addAttribute("paymentLabel", orderService.formatPaymentMethod(order));
         model.addAttribute("statusLabel", formatOrderStatus(order.getOrderStatus()));
         return "order/detail";
     }
 
-    private String formatPaymentMethod(Order order) {
-        if (order.getPaymentMethod() == null) {
-            return "-";
-        }
-        if (Cash.CASH.equals(order.getPaymentMethod())) {
-            return "Tiền mặt";
-        }
-        if (order.getPaymentMethod() instanceof BankTransferPayment) {
-            return "Chuyển khoản ngân hàng (mô phỏng)";
-        }
-        return order.getPaymentMethod().toString();
-    }
     private String formatOrderStatus(OrderStatus status) {
         if (status == null) {
             return "-";

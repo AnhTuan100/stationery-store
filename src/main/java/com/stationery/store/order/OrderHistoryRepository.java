@@ -10,11 +10,14 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.repository.Repository;
 
+/**
+ * Read-only query repository over Salespoint {@link Order} records for paginated order history
+ * and role-scoped daily dashboard summaries (FR-12).
+ */
 public interface OrderHistoryRepository extends Repository<Order, OrderIdentifier> {
 
     Slice<Order> findByOrderStatus(OrderStatus status, Pageable pageable);
 
-    Slice<Order> findByUserAccountIdentifier(UserAccountIdentifier owner, Pageable pageable);
     Slice<Order> findByOrderStatusAndUserAccountIdentifier(
             OrderStatus status, UserAccountIdentifier owner, Pageable pageable);
 

@@ -218,4 +218,12 @@ class OrderServiceTest {
         verify(inventoryService, never()).lockAndVerifyOrderStock(any());
         verify(orderManagement, never()).completeOrder(any());
     }
+    @Test
+    void formatPaymentMethod_resolvesDisplayLabelsThroughPaymentStrategyRegistry() {
+        Order cashOrder = new Order(staffUser.getId(), Cash.CASH);
+        Order bankOrder = new Order(staffUser.getId(), BankTransferPayment.INSTANCE);
+
+        assertThat(orderService.formatPaymentMethod(cashOrder)).isEqualTo("Tiền mặt");
+        assertThat(orderService.formatPaymentMethod(bankOrder)).isEqualTo("Chuyển khoản ngân hàng (mô phỏng)");
+    }
 }
