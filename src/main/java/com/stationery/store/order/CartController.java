@@ -33,6 +33,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.ResponseBody;
 /**
  * Thin MVC controller managing the session-scoped Salespoint {@link Cart}
  * and simulated checkout flow (FR-07, FR-08, FR-09, FR-10, FR-11).
@@ -97,7 +99,47 @@ public class CartController {
         }
         return "order/cart";
     }
+    /**
+     * Returns current stock and active status in batch for products displayed on the sales screen (FR-07, FR-09).
+     */
+    @GetMapping(value = "/availability", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    @PreAuthorize("hasRole('STAFF')")
+    public Map<String, ProductAvailability> availability(
+            @RequestParam(name = "productIds", required = false) List<String> productIds) {
+        Map<String, Long> stockByProductId = new LinkedHashMap<>();
+        for (UniqueInventoryItem item : inventoryService.findAllItems()) {
+            stockByProductId.put(
+                    item.getProduct().getId().toString(),
+                    item.getQuantity().getAmount().longValueExact());
+        }
 
+        Map<String, Boolean> activeByProductId = new LinkedHashMap<>();
+        for (ProductView view : productService.search("")) {
+            activeByProductId.put(
+                    view.product().getId().toString(),
+                    view.details() == null || view.details().isActive());
+        }
+
+        Set<String> targetIds = (productIds == null || productIds.isEmpty())
+                ? activeByProductId.keySet()
+                : productIds.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(id -> !id.isEmpty())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        Map<String, ProductAvailability> result = new LinkedHashMap<>();
+        for (String productId : targetIds) {
+            boolean active = activeByProductId.getOrDefault(productId, false);
+            long stock = stockByProductId.getOrDefault(productId, 0L);
+            result.put(productId, new ProductAvailability(stock, active));
+        }
+        return result;
+    }
+
+    /** Current server-side stock quantity and active sale flag for a product. */
+    public record ProductAvailability(long stock, boolean active) {}
     /**
      * Renders the dedicated shopping cart & simulated checkout page (FR-07, FR-08, FR-09).
      * Re-reads current product sale status from the server so recently discontinued items are flagged.

@@ -54,6 +54,7 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import java.util.Set;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 @ExtendWith(MockitoExtension.class)
 class CartControllerTest {
 
@@ -366,6 +367,31 @@ class CartControllerTest {
                 .andExpect(flash().attributeExists("errorMessage"));
 
         verify(cartService, never()).clear(any());
+    }
+    @Test
+    void availability_readsStockInBatchAndReturnsStatusForRequestedProducts() throws Exception {
+        Product discontinuedPen = new Product("Bút ngừng bán", Money.of(4_000, "VND"));
+        ProductDetails activeDetails = new ProductDetails(pen.getId(), "Thiên Long", "cây");
+        ProductDetails discontinuedDetails = new ProductDetails(discontinuedPen.getId(), "Thiên Long", "cây");
+        discontinuedDetails.discontinue();
+
+        when(inventoryService.findAllItems()).thenReturn(Streamable.of(
+                new UniqueInventoryItem(pen, Quantity.of(7)),
+                new UniqueInventoryItem(discontinuedPen, Quantity.of(3))));
+        when(productService.search("")).thenReturn(List.of(
+                new ProductView(pen, activeDetails),
+                new ProductView(discontinuedPen, discontinuedDetails)));
+
+        mockMvc.perform(get("/cart/availability")
+                        .param("productIds", pen.getId().toString(), discontinuedPen.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$['" + pen.getId() + "'].stock").value(7))
+                .andExpect(jsonPath("$['" + pen.getId() + "'].active").value(true))
+                .andExpect(jsonPath("$['" + discontinuedPen.getId() + "'].stock").value(3))
+                .andExpect(jsonPath("$['" + discontinuedPen.getId() + "'].active").value(false));
+
+        verify(inventoryService).findAllItems();
+        verify(inventoryService, never()).getCurrentQuantity(any());
     }
 
     private record LoggedInUserResolver(Optional<UserAccount> user) implements HandlerMethodArgumentResolver {

@@ -21,9 +21,13 @@
     <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
 
     <div class="sales-layout">
-        <section class="sales-sheet" aria-labelledby="catalog-title">
+        <section class="sales-sheet" aria-labelledby="catalog-title"
+                 th:attr="data-availability-url=@{/cart/availability}">
             <div class="sales-sheet-header">
-                <h2 id="catalog-title">Chọn sản phẩm bán hàng</h2>
+                <div class="ledger-section-heading">
+                    <h2 id="catalog-title">Chọn sản phẩm bán hàng</h2>
+                    <button type="button" class="button button-small" data-refresh-stock>Làm mới tồn</button>
+                </div>
                 <form class="sales-search" th:action="@{/cart}" method="get" role="search" data-live-search="sales-products">
                     <label for="q">Tên hoặc mã sản phẩm</label>
                     <div class="sales-search-controls">
@@ -35,30 +39,42 @@
                 </form>
             </div>
             <div id="sales-products">
-            <p class="sales-empty" th:if="${#lists.isEmpty(products)}">Không tìm thấy sản phẩm đang bán. Thử tên hoặc mã khác.</p>
-            <ul class="sales-list" th:unless="${#lists.isEmpty(products)}">
-                <li class="sales-product" th:each="entry : ${products}"
-                    th:with="stock=${stockByProductId[entry.product.id.toString()] != null ? stockByProductId[entry.product.id.toString()] : 0}">
-                    <div class="sales-product-name">
-                        <h3><a th:href="@{/products/{id}(id=${entry.product.id})}" th:text="${entry.product.name}">Tên sản phẩm</a></h3>
-                        <p class="product-code" th:title="${entry.product.id}"
-                           th:text="|Mã: ${#strings.substring(entry.product.id.toString(), 0, 8)}|">Mã sản phẩm</p>
-                        <p th:if="${entry.details != null}" th:text="|Hãng: ${entry.details.brand}|">Thương hiệu</p>
-                    </div>
-                    <div class="sales-product-price">
-                        <strong th:text="${#numbers.formatDecimal(entry.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</strong>
-                        <span th:if="${entry.details != null}" th:text="|/ ${entry.details.unit}|"></span>
-                        <div><span class="badge" th:if="${stock > 0}" th:text="|Còn ${stock}|">Còn 1</span>
-                        <span class="badge badge-out" th:unless="${stock > 0}">Hết hàng</span></div>
-                    </div>
-                    <form class="sales-quantity" th:if="${stock > 0}" th:action="@{/cart/items}" method="post">
-                        <input type="hidden" name="q" th:value="${query}">
-                        <input type="hidden" name="productId" th:value="${entry.product.id}">
-                        <input type="number" name="quantity" value="1" min="1" step="1" required th:attr="aria-label=|Số lượng mua: ${entry.product.name}|">
-                        <button type="submit" class="button">Thêm vào giỏ</button>
-                    </form>
-                </li>
-            </ul>
+                <p class="sales-empty" th:if="${#lists.isEmpty(products)}">Không tìm thấy sản phẩm đang bán. Thử tên hoặc mã khác.</p>
+                <ul class="sales-list" th:unless="${#lists.isEmpty(products)}">
+                    <li class="sales-product" th:each="entry : ${products}"
+                        th:attr="data-product-id=${entry.product.id}"
+                        th:with="stock=${stockByProductId[entry.product.id.toString()] != null ? stockByProductId[entry.product.id.toString()] : 0}">
+                        <div class="sales-product-name">
+                            <h3><a th:href="@{/products/{id}(id=${entry.product.id})}" th:text="${entry.product.name}">Tên sản phẩm</a></h3>
+                            <p class="product-code" th:title="${entry.product.id}"
+                               th:text="|Mã: ${#strings.substring(entry.product.id.toString(), 0, 8)}|">Mã sản phẩm</p>
+                            <p th:if="${entry.details != null}" th:text="|Hãng: ${entry.details.brand}|">Thương hiệu</p>
+                        </div>
+                        <div class="sales-product-price">
+                            <strong th:text="${#numbers.formatDecimal(entry.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</strong>
+                            <span th:if="${entry.details != null}" th:text="|/ ${entry.details.unit}|"></span>
+                            <div>
+                            <span class="badge" data-stock-badge
+                                  th:classappend="${stock > 0 ? '' : 'badge-out'}"
+                                  th:text="${stock > 0 ? 'Còn ' + stock : 'Hết hàng'}">Còn 1</span>
+                            </div>
+                        </div>
+                        <form class="cart-add-form" data-add-form th:hidden="${stock <= 0}"
+                              th:action="@{/cart/items}" method="post" novalidate>
+                            <input type="hidden" name="q" th:value="${query}">
+                            <input type="hidden" name="productId" th:value="${entry.product.id}">
+                            <div class="sales-quantity">
+                                <input type="text" inputmode="numeric" name="quantity" value="1"
+                                       data-saved-quantity="1" required
+                                       th:disabled="${stock <= 0}"
+                                       th:attr="aria-label=|Số lượng mua: ${entry.product.name}|,
+                                            aria-describedby=|add-quantity-error-${entry.product.id}|">
+                                <button type="submit" class="button" th:disabled="${stock <= 0}">Thêm vào giỏ</button>
+                            </div>
+                            <p class="field-error" role="alert" th:id="|add-quantity-error-${entry.product.id}|"></p>
+                        </form>
+                    </li>
+                </ul>
             </div>
         </section>
         <aside class="sales-receipt" aria-labelledby="cart-summary">
@@ -73,5 +89,6 @@
 </main>
 <footer th:replace="~{fragments/store :: footer}"></footer>
 <script th:src="@{/js/live-search.js}" defer></script>
+<script th:src="@{/js/cart-sales.js}" defer></script>
 </body>
 </html>
