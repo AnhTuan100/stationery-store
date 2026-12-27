@@ -440,6 +440,22 @@ class CartControllerTest {
                 .andExpect(model().attribute("query", "khong-ton-tai"))
                 .andExpect(model().attribute("products", List.of()));
     }
+    @Test
+    void salesProducts_reflectsUpdatedProductNameAndPrice() throws Exception {
+        pen.setName("Bút bi TL-027 bản mới");
+        pen.setPrice(Money.of(9_000, "VND"));
+        ProductDetails details = new ProductDetails(pen.getId(), "Thiên Long", "hộp");
+
+        when(productService.search("")).thenReturn(List.of(new ProductView(pen, details)));
+        when(inventoryService.findAllItems())
+                .thenReturn(Streamable.of(new UniqueInventoryItem(pen, Quantity.of(10))));
+
+        mockMvc.perform(get("/cart/products"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("order/cart :: productList"))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(model().attribute("products", List.of(new ProductView(pen, details))));
+    }
     private record LoggedInUserResolver(Optional<UserAccount> user) implements HandlerMethodArgumentResolver {
         @Override
         public boolean supportsParameter(MethodParameter parameter) {

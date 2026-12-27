@@ -103,7 +103,7 @@
         if (!statusBox) return;
         statusBox.setAttribute('role', 'status');
         statusBox.className = 'search-status muted';
-        statusBox.textContent = `Đã cập nhật tồn kho lúc ${timeLabel}.`;
+        statusBox.textContent = `Đã cập nhật lúc ${timeLabel}.`;
     }
 
     function setSyncError() {
@@ -112,19 +112,29 @@
         statusBox.className = 'field-error';
         const suffix = lastSyncedLabel ? ` (lần cập nhật gần nhất lúc ${lastSyncedLabel})` : '';
         statusBox.textContent =
-            `Chưa tải được tồn kho mới${suffix}. Số tồn đang hiển thị có thể đã cũ; vui lòng bấm Làm mới tồn để thử lại.`;
+            `Chưa tải được dữ liệu bán hàng mới${suffix}. Tồn kho và giá đang hiển thị có thể đã cũ; vui lòng bấm Làm mới tồn để thử lại.`;
     }
-
     /**
      * Updates stock badge and add-to-cart form availability on an existing row
      * without replacing the DOM node or losing the staff member's draft quantity input.
      */
+    /**
+     * Synchronizes displayed product metadata (name, brand, price, unit), stock badge,
+     * and form availability on an existing row without replacing the form or losing draft input.
+     */
     function syncExistingRow(existingRow, incomingRow) {
-        const existingBadge = existingRow.querySelector('[data-stock-badge]');
-        const incomingBadge = incomingRow.querySelector('[data-stock-badge]');
-        if (existingBadge && incomingBadge) {
-            existingBadge.textContent = incomingBadge.textContent;
-            existingBadge.className = incomingBadge.className;
+        const existingNameBlock = existingRow.querySelector('.sales-product-name');
+        const incomingNameBlock = incomingRow.querySelector('.sales-product-name');
+        if (existingNameBlock && incomingNameBlock
+            && existingNameBlock.innerHTML !== incomingNameBlock.innerHTML) {
+            existingNameBlock.replaceWith(document.importNode(incomingNameBlock, true));
+        }
+
+        const existingPriceBlock = existingRow.querySelector('.sales-product-price');
+        const incomingPriceBlock = incomingRow.querySelector('.sales-product-price');
+        if (existingPriceBlock && incomingPriceBlock
+            && existingPriceBlock.innerHTML !== incomingPriceBlock.innerHTML) {
+            existingPriceBlock.replaceWith(document.importNode(incomingPriceBlock, true));
         }
 
         const existingForm = existingRow.querySelector('[data-add-form]');
@@ -135,6 +145,14 @@
             existingForm.querySelectorAll('input[name="quantity"], button[type="submit"]').forEach(control => {
                 control.disabled = !available;
             });
+            const existingQty = existingForm.querySelector('input[name="quantity"]');
+            const incomingQty = incomingForm.querySelector('input[name="quantity"]');
+            if (existingQty && incomingQty) {
+                const updatedLabel = incomingQty.getAttribute('aria-label');
+                if (updatedLabel && existingQty.getAttribute('aria-label') !== updatedLabel) {
+                    existingQty.setAttribute('aria-label', updatedLabel);
+                }
+            }
         }
     }
 
