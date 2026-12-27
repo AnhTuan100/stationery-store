@@ -81,6 +81,29 @@ public class CartController {
             @ModelAttribute("cart") Cart cart,
             @ModelAttribute("cartCheckoutState") CartCheckoutState checkoutState,
             Model model) {
+        populateSalesProducts(q, model);
+        synchronized (checkoutState) {
+            populateCartSummary(cart, checkoutState, model);
+        }
+        return "order/cart";
+    }
+
+    /**
+     * Returns the server-rendered active product list fragment matching {@code q}
+     * with current stock levels for live sales-screen synchronization (FR-07, FR-09).
+     */
+    @GetMapping("/products")
+    @PreAuthorize("hasRole('STAFF')")
+    public String salesProducts(
+            @RequestParam(defaultValue = "") String q,
+            Model model,
+            HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        populateSalesProducts(q, model);
+        return "order/cart :: productList";
+    }
+
+    private void populateSalesProducts(String q, Model model) {
         List<ProductView> activeProducts = productService.search(q).stream()
                 .filter(view -> view.details() == null || view.details().isActive())
                 .toList();
@@ -95,10 +118,6 @@ public class CartController {
         model.addAttribute("products", activeProducts);
         model.addAttribute("stockByProductId", stockByProductId);
         model.addAttribute("query", q);
-        synchronized (checkoutState) {
-            populateCartSummary(cart, checkoutState, model);
-        }
-        return "order/cart";
     }
     /**
      * Returns current stock and active status in batch for products displayed on the sales screen (FR-07, FR-09).
