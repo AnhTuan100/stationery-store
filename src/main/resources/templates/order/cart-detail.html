@@ -27,17 +27,22 @@
                 <a th:href="@{/cart}">Chọn sản phẩm</a>
             </div>
             <ul class="sales-list" th:unless="${#lists.isEmpty(cartItems)}">
-                <li class="sales-product" th:each="item : ${cartItems}">
+                <li class="sales-product" th:each="item : ${cartItems}"
+                    th:with="discontinued=${discontinuedProductIds != null and discontinuedProductIds.contains(item.product.id.toString())}">
                     <div class="sales-product-name">
                         <h3 th:text="${item.product.name}">Tên sản phẩm</h3>
-                        <p th:text="|Đơn giá: ${#numbers.formatDecimal(item.product.price.number, 0, 'POINT', 0, 'COMMA')} ₫|">Đơn giá</p>
+                        <p th:text="'Đơn giá: ' + ${#numbers.formatDecimal(item.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">Đơn giá</p>
+                        <div th:if="${discontinued}">
+                            <span class="badge badge-out">Đã ngừng kinh doanh</span>
+                        </div>
                     </div>
                     <div class="sales-product-price">
                         <span>Thành tiền</span>
                         <strong th:text="${#numbers.formatDecimal(item.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</strong>
                     </div>
                     <div class="sales-item-actions">
-                        <form class="cart-quantity-form" th:action="@{/cart/items/{id}/update(id=${item.id})}"
+                        <form class="cart-quantity-form" th:if="${!discontinued}"
+                              th:action="@{/cart/items/{id}/update(id=${item.id})}"
                               method="post" novalidate>
                             <div class="sales-quantity">
                                 <input type="number" name="quantity" min="1" step="1"
@@ -66,6 +71,7 @@
                 <div class="sales-total"><dt>Tổng cộng</dt><dd th:text="${#numbers.formatDecimal(cartTotal.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</dd></div>
             </dl>
             <form class="sales-payment" th:if="${!#lists.isEmpty(cartItems)}" th:action="@{/cart/checkout}" method="post">
+                <input type="hidden" name="checkoutToken" th:value="${checkoutToken}">
                 <div class="field">
                     <label for="paymentMethodCode">Phương thức (mô phỏng)</label>
                     <select id="paymentMethodCode" name="paymentMethodCode" required>
@@ -73,7 +79,10 @@
                                 th:text="${strategy.displayName}">Tiền mặt</option>
                     </select>
                 </div>
-                <button type="submit" class="button button-primary">Xác nhận bán hàng</button>
+                <p class="field-error" role="alert" th:if="${hasDiscontinuedItems}">
+                    Giỏ hàng có sản phẩm đã ngừng kinh doanh. Vui lòng xóa khỏi giỏ trước khi xác nhận bán hàng.
+                </p>
+                <button type="submit" class="button button-primary" th:disabled="${hasDiscontinuedItems}">Xác nhận bán hàng</button>
             </form>
         </aside>
     </div>

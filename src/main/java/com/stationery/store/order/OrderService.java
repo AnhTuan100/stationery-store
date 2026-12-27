@@ -113,7 +113,7 @@ public class OrderService {
                 throw new ProductDiscontinuedException(productId, freshProduct.getName());
             }
             if (freshProduct.getPrice() == null || !freshProduct.getPrice().isPositive()) {
-                throw new IllegalArgumentException("Giá bán sản phẩm không hợp lệ: " + freshProduct.getName());
+                throw new InvalidProductPriceException(productId, freshProduct.getName());
             }
 
             // OrderLine captures productName and price snapshot at the time of sale.
@@ -216,5 +216,12 @@ public class OrderService {
      */
     public List<SimulatedPaymentStrategy> getAvailablePaymentStrategies() {
         return paymentStrategyRegistry.getAvailableStrategies();
+    }
+    /**
+     * Formats the display label of an order's payment method through {@link PaymentStrategyRegistry}.
+     */
+    public String formatPaymentMethod(Order order) {
+        Objects.requireNonNull(order, "order must not be null");
+        return paymentStrategyRegistry.formatDisplayName(order.getPaymentMethod());
     }
 }

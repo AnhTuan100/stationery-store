@@ -201,4 +201,29 @@ class OrderServiceTest {
                 .isInstanceOf(OrderAccessDeniedException.class);
         assertThat(orderService.getOrderFor(id, managerUser)).isSameAs(otherOrder);
     }
+    @Test
+    void checkout_rejectsNonPositiveProductPriceWithDomainExceptionWithoutSavingOrder() {
+        Product invalidPriced = new Product("Bút lỗi giá", Money.of(0, "VND"));
+        Cart cart = new Cart();
+        cart.addOrUpdateItem(invalidPriced, Quantity.of(1));
+
+        when(catalog.findById(invalidPriced.getId())).thenReturn(Optional.of(invalidPriced));
+        when(productService.isAvailableForSale(invalidPriced.getId())).thenReturn(true);
+
+        assertThatThrownBy(() -> orderService.checkout(cart, staffUser, CashPaymentStrategy.CODE))
+                .isInstanceOf(InvalidProductPriceException.class)
+                .hasMessageContaining("chưa hợp lệ");
+
+        verify(orderManagement, never()).save(any());
+        verify(inventoryService, never()).lockAndVerifyOrderStock(any());
+        verify(orderManagement, never()).completeOrder(any());
+    }
+    @Test
+    void formatPaymentMethod_resolvesDisplayLabelsThroughPaymentStrategyRegistry() {
+        Order cashOrder = new Order(staffUser.getId(), Cash.CASH);
+        Order bankOrder = new Order(staffUser.getId(), BankTransferPayment.INSTANCE);
+
+        assertThat(orderService.formatPaymentMethod(cashOrder)).isEqualTo("Tiền mặt");
+        assertThat(orderService.formatPaymentMethod(bankOrder)).isEqualTo("Chuyển khoản ngân hàng (mô phỏng)");
+    }
 }

@@ -452,8 +452,10 @@ class OrderPostgresIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(pen.getName())))
                 .andReturn();
+        String token = checkoutToken(cartDetailPage);
         MvcResult checkoutResult = mvc.perform(post("/cart/checkout").session(staffA)
                         .param("paymentMethodCode", CashPaymentStrategy.CODE)
+                        .param("checkoutToken", token)
                         .param("_csrf", csrf(cartDetailPage)))
                 .andExpect(status().is3xxRedirection())
                 .andReturn();
@@ -482,6 +484,12 @@ class OrderPostgresIntegrationTest {
 
     private String csrf(MvcResult result) throws Exception {
         var matcher = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"")
+                .matcher(result.getResponse().getContentAsString());
+        assertThat(matcher.find()).isTrue();
+        return matcher.group(1);
+    }
+    private String checkoutToken(MvcResult result) throws Exception {
+        var matcher = Pattern.compile("name=\"checkoutToken\"[^>]*value=\"([^\"]+)\"")
                 .matcher(result.getResponse().getContentAsString());
         assertThat(matcher.find()).isTrue();
         return matcher.group(1);

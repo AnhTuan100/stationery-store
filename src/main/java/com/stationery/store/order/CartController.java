@@ -30,14 +30,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.SessionAttributes;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.ResponseBody;
 /**
  * Thin MVC controller managing the session-scoped Salespoint {@link Cart}
  * and simulated checkout flow (FR-07, FR-08, FR-09, FR-10, FR-11).
  */
 @Controller
 @RequestMapping("/cart")
-@SessionAttributes("cart")
+@SessionAttributes({"cart", "cartCheckoutState"})
 public class CartController {
 
     private final CartService cartService;
@@ -61,6 +65,11 @@ public class CartController {
         return new Cart();
     }
 
+    @ModelAttribute("cartCheckoutState")
+    CartCheckoutState initializeCheckoutState() {
+        return new CartCheckoutState();
+    }
+
     /**
      * Renders the product selection page for sales (FR-07).
      */
@@ -69,6 +78,7 @@ public class CartController {
     public String viewCart(
             @RequestParam(defaultValue = "") String q,
             @ModelAttribute("cart") Cart cart,
+            @ModelAttribute("cartCheckoutState") CartCheckoutState checkoutState,
             Model model) {
         List<ProductView> activeProducts = productService.search(q).stream()
                 .filter(view -> view.details() == null || view.details().isActive())
@@ -84,20 +94,93 @@ public class CartController {
         model.addAttribute("products", activeProducts);
         model.addAttribute("stockByProductId", stockByProductId);
         model.addAttribute("query", q);
-        populateCartSummary(cart, model);
+        synchronized (checkoutState) {
+            populateCartSummary(cart, checkoutState, model);
+        }
         return "order/cart";
     }
+    /**
+     * Returns current stock and active status in batch for products displayed on the sales screen (FR-07, FR-09).
+     */
+    @GetMapping(value = "/availability", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    @PreAuthorize("hasRole('STAFF')")
+    public Map<String, ProductAvailability> availability(
+            @RequestParam(name = "productIds", required = false) List<String> productIds) {
+        Map<String, Long> stockByProductId = new LinkedHashMap<>();
+        for (UniqueInventoryItem item : inventoryService.findAllItems()) {
+            stockByProductId.put(
+                    item.getProduct().getId().toString(),
+                    item.getQuantity().getAmount().longValueExact());
+        }
 
+        Map<String, Boolean> activeByProductId = new LinkedHashMap<>();
+        for (ProductView view : productService.search("")) {
+            activeByProductId.put(
+                    view.product().getId().toString(),
+                    view.details() == null || view.details().isActive());
+        }
+
+        Set<String> targetIds = (productIds == null || productIds.isEmpty())
+                ? activeByProductId.keySet()
+                : productIds.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(id -> !id.isEmpty())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        Map<String, ProductAvailability> result = new LinkedHashMap<>();
+        for (String productId : targetIds) {
+            boolean active = activeByProductId.getOrDefault(productId, false);
+            long stock = stockByProductId.getOrDefault(productId, 0L);
+            result.put(productId, new ProductAvailability(stock, active));
+        }
+        return result;
+    }
+
+    /** Current server-side stock quantity and active sale flag for a product. */
+    public record ProductAvailability(long stock, boolean active) {}
     /**
      * Renders the dedicated shopping cart & simulated checkout page (FR-07, FR-08, FR-09).
+     * Re-reads current product sale status from the server so recently discontinued items are flagged.
      */
     @GetMapping("/view")
     @PreAuthorize("hasRole('STAFF')")
-    public String viewCartDetails(@ModelAttribute("cart") Cart cart, Model model) {
-        populateCartSummary(cart, model);
+    public String viewCartDetails(
+            @ModelAttribute("cart") Cart cart,
+            @ModelAttribute("cartCheckoutState") CartCheckoutState checkoutState,
+            Model model) {
+        Set<String> cartProductIds;
+        synchronized (checkoutState) {
+            cartProductIds = cart.stream()
+                    .map(item -> item.getProduct().getId().toString())
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+        }
+        Set<String> discontinuedProductIds = findDiscontinuedProductIds(cartProductIds);
+        synchronized (checkoutState) {
+            populateCartSummary(cart, checkoutState, model);
+        }
+        model.addAttribute("discontinuedProductIds", discontinuedProductIds);
+        model.addAttribute("hasDiscontinuedItems", !discontinuedProductIds.isEmpty());
         return "order/cart-detail";
     }
 
+    private Set<String> findDiscontinuedProductIds(Set<String> cartProductIds) {
+        if (cartProductIds.isEmpty()) {
+            return Set.of();
+        }
+        Set<String> activeProductIds = productService.search("").stream()
+                .filter(view -> view.details() == null || view.details().isActive())
+                .map(view -> view.product().getId().toString())
+                .collect(Collectors.toSet());
+        return cartProductIds.stream()
+                .filter(productId -> !activeProductIds.contains(productId))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    /**
+     * Adds an active product to the session cart and rotates the checkout token (FR-07).
+     */
     @PostMapping("/items")
     @PreAuthorize("hasRole('STAFF')")
     public String addItem(
@@ -105,6 +188,7 @@ public class CartController {
             @RequestParam(name = "productId", required = false) String productId,
             @RequestParam(name = "quantity", required = false) String quantityRaw,
             @ModelAttribute("cart") Cart cart,
+            @ModelAttribute("cartCheckoutState") CartCheckoutState checkoutState,
             RedirectAttributes redirectAttributes) {
         if (!q.isBlank()) {
             redirectAttributes.addAttribute("q", q);
@@ -113,96 +197,147 @@ public class CartController {
             redirectAttributes.addFlashAttribute("errorMessage", "Vui lòng chọn sản phẩm.");
             return "redirect:/cart";
         }
-        try {
-            long quantity = parsePositiveQuantity(quantityRaw);
-            cartService.addItem(cart, ProductIdentifier.of(productId.trim()), quantity);
-            redirectAttributes.addFlashAttribute("successMessage", "Đã thêm sản phẩm vào giỏ hàng.");
-        } catch (InsufficientStockException ex) {
-            redirectAttributes.addFlashAttribute(
-                    "errorMessage",
-                    String.format(
-                            "Không đủ tồn kho: tổng yêu cầu %d nhưng chỉ còn %d.",
-                            ex.getRequestedQuantity(),
-                            ex.getAvailableQuantity()));
-        } catch (InvalidQuantityException | ProductDiscontinuedException | ProductNotFoundException ex) {
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        synchronized (checkoutState) {
+            try {
+                long quantity = parsePositiveQuantity(quantityRaw);
+                cartService.addItem(cart, ProductIdentifier.of(productId.trim()), quantity);
+                checkoutState.markCartModified();
+                redirectAttributes.addFlashAttribute("successMessage", "Đã thêm sản phẩm vào giỏ hàng.");
+            } catch (InsufficientStockException ex) {
+                redirectAttributes.addFlashAttribute(
+                        "errorMessage",
+                        String.format(
+                                "Không đủ tồn kho: tổng yêu cầu %d nhưng chỉ còn %d.",
+                                ex.getRequestedQuantity(),
+                                ex.getAvailableQuantity()));
+            } catch (InvalidQuantityException | ProductDiscontinuedException | ProductNotFoundException ex) {
+                redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            }
         }
         return "redirect:/cart";
     }
 
+    /**
+     * Updates the quantity of an existing cart line and rotates the checkout token (FR-07).
+     */
     @PostMapping("/items/{cartItemId}/update")
     @PreAuthorize("hasRole('STAFF')")
     public String updateItem(
             @PathVariable String cartItemId,
             @RequestParam(name = "quantity", required = false) String quantityRaw,
             @ModelAttribute("cart") Cart cart,
+            @ModelAttribute("cartCheckoutState") CartCheckoutState checkoutState,
             RedirectAttributes redirectAttributes) {
-        try {
-            long quantity = parsePositiveQuantity(quantityRaw);
-            cartService.updateItemQuantity(cart, cartItemId, quantity);
-            redirectAttributes.addFlashAttribute("successMessage", "Đã cập nhật số lượng sản phẩm.");
-        } catch (InsufficientStockException ex) {
-            redirectAttributes.addFlashAttribute(
-                    "errorMessage",
-                    String.format(
-                            "Không đủ tồn kho: yêu cầu %d nhưng chỉ còn %d.",
-                            ex.getRequestedQuantity(),
-                            ex.getAvailableQuantity()));
-        } catch (ProductDiscontinuedException | ProductNotFoundException | IllegalArgumentException ex) {
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-        }
-        if (redirectAttributes.getFlashAttributes().containsKey("errorMessage") && cart.getItem(cartItemId).isPresent()) {
-            redirectAttributes.addFlashAttribute("quantityErrorItemId", cartItemId);
+        synchronized (checkoutState) {
+            try {
+                long quantity = parsePositiveQuantity(quantityRaw);
+                cartService.updateItemQuantity(cart, cartItemId, quantity);
+                checkoutState.markCartModified();
+                redirectAttributes.addFlashAttribute("successMessage", "Đã cập nhật số lượng sản phẩm.");
+            } catch (InsufficientStockException ex) {
+                redirectAttributes.addFlashAttribute(
+                        "errorMessage",
+                        String.format(
+                                "Không đủ tồn kho: yêu cầu %d nhưng chỉ còn %d.",
+                                ex.getRequestedQuantity(),
+                                ex.getAvailableQuantity()));
+                if (cart.getItem(cartItemId).isPresent()) {
+                    redirectAttributes.addFlashAttribute("quantityErrorItemId", cartItemId);
+                }
+            } catch (IllegalArgumentException ex) {
+                redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+                if (cart.getItem(cartItemId).isPresent()) {
+                    redirectAttributes.addFlashAttribute("quantityErrorItemId", cartItemId);
+                }
+            } catch (ProductDiscontinuedException | ProductNotFoundException ex) {
+                redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            }
+            if (redirectAttributes.getFlashAttributes().containsKey("errorMessage")
+                    && cart.getItem(cartItemId).isPresent()) {
+                redirectAttributes.addFlashAttribute("quantityErrorItemId", cartItemId);
+            }
         }
         return "redirect:/cart/view";
     }
 
+    /**
+     * Removes a line item from the session cart and rotates the checkout token (FR-07).
+     */
     @PostMapping("/items/{cartItemId}/remove")
     @PreAuthorize("hasRole('STAFF')")
     public String removeItem(
             @PathVariable String cartItemId,
             @ModelAttribute("cart") Cart cart,
+            @ModelAttribute("cartCheckoutState") CartCheckoutState checkoutState,
             RedirectAttributes redirectAttributes) {
-        cartService.removeItem(cart, cartItemId);
+        synchronized (checkoutState) {
+            if (cart.getItem(cartItemId).isPresent()) {
+                cartService.removeItem(cart, cartItemId);
+                checkoutState.markCartModified();
+            }
+        }
         redirectAttributes.addFlashAttribute("successMessage", "Đã xóa sản phẩm khỏi giỏ hàng.");
         return "redirect:/cart/view";
     }
 
+    /**
+     * Confirms simulated checkout once per cart version under the session lock (FR-09, FR-10, FR-11).
+     */
     @PostMapping("/checkout")
     @PreAuthorize("hasRole('STAFF')")
     public String checkout(
             @RequestParam(name = "paymentMethodCode", defaultValue = CashPaymentStrategy.CODE) String paymentMethodCode,
+            @RequestParam(name = "checkoutToken", required = false) String checkoutToken,
             @ModelAttribute("cart") Cart cart,
+            @ModelAttribute("cartCheckoutState") CartCheckoutState checkoutState,
             @LoggedIn Optional<UserAccount> currentUser,
             RedirectAttributes redirectAttributes) {
         UserAccount cashier = currentUser.orElseThrow(OrderAccessDeniedException::new);
-        try {
-            Order completedOrder = orderService.checkout(cart, cashier, paymentMethodCode);
-            cartService.clear(cart);
-            redirectAttributes.addFlashAttribute(
-                    "successMessage", "Đã xác nhận bán hàng và cập nhật tồn kho thành công.");
-            return "redirect:/orders/" + completedOrder.getId();
-        } catch (InsufficientStockException ex) {
-            redirectAttributes.addFlashAttribute(
-                    "errorMessage",
-                    String.format(
-                            "Tồn kho không đủ để hoàn tất đơn hàng (yêu cầu %d, hiện còn %d). Vui lòng điều chỉnh giỏ hàng.",
-                            ex.getRequestedQuantity(),
-                            ex.getAvailableQuantity()));
-        } catch (EmptyCartException | ProductDiscontinuedException | ProductNotFoundException
-                 | InvalidQuantityException | PaymentFailedException | CartPriceChangedException ex) {
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-        } catch (OrderCompletionFailure ex) {
-            redirectAttributes.addFlashAttribute(
-                    "errorMessage", "Không thể hoàn tất đơn hàng do tồn kho không đủ. Giao dịch đã bị từ chối.");
-        } catch (ConcurrencyFailureException ex) {
-            redirectAttributes.addFlashAttribute(
-                    "errorMessage", "Tồn kho đang được cập nhật bởi giao dịch khác. Vui lòng thử lại.");
+        synchronized (checkoutState) {
+            if (checkoutState.isAlreadyCompleted(checkoutToken)) {
+                redirectAttributes.addFlashAttribute(
+                        "successMessage", "Đơn hàng này đã được xác nhận trước đó.");
+                return "redirect:/orders/" + checkoutState.getLastCompletedOrderId();
+            }
+            if (!checkoutState.matchesCurrent(checkoutToken)) {
+                redirectAttributes.addFlashAttribute(
+                        "errorMessage",
+                        "Giỏ hàng đã thay đổi hoặc phiên xác nhận đã cũ. Vui lòng kiểm tra lại giỏ hàng.");
+                return "redirect:/cart/view";
+            }
+            try {
+                Order completedOrder = orderService.checkout(cart, cashier, paymentMethodCode);
+                checkoutState.markCompleted(checkoutToken, completedOrder.getId());
+                cartService.clear(cart);
+                redirectAttributes.addFlashAttribute(
+                        "successMessage", "Đã xác nhận bán hàng và cập nhật tồn kho thành công.");
+                return "redirect:/orders/" + completedOrder.getId();
+            } catch (InsufficientStockException ex) {
+                redirectAttributes.addFlashAttribute(
+                        "errorMessage",
+                        String.format(
+                                "Tồn kho không đủ để hoàn tất đơn hàng (yêu cầu %d, hiện còn %d). Vui lòng điều chỉnh giỏ hàng.",
+                                ex.getRequestedQuantity(),
+                                ex.getAvailableQuantity()));
+            } catch (CartPriceChangedException ex) {
+                checkoutState.markCartModified();
+                redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            } catch (EmptyCartException | ProductDiscontinuedException | ProductNotFoundException
+                     | InvalidQuantityException | InvalidProductPriceException
+                     | PaymentFailedException ex) {
+                redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            } catch (OrderCompletionFailure ex) {
+                redirectAttributes.addFlashAttribute(
+                        "errorMessage", "Không thể hoàn tất đơn hàng do tồn kho không đủ. Giao dịch đã bị từ chối.");
+            } catch (ConcurrencyFailureException ex) {
+                redirectAttributes.addFlashAttribute(
+                        "errorMessage", "Tồn kho đang được cập nhật bởi giao dịch khác. Vui lòng thử lại.");
+            }
+            return "redirect:/cart/view";
         }
-        return "redirect:/cart/view";
     }
 
-    private void populateCartSummary(Cart cart, Model model) {
+    private void populateCartSummary(Cart cart, CartCheckoutState checkoutState, Model model) {
         long totalQuantity = cart.stream()
                 .mapToLong(item -> item.getQuantity().getAmount().longValueExact())
                 .sum();
@@ -210,6 +345,7 @@ public class CartController {
         model.addAttribute("cartItemCount", totalQuantity);
         model.addAttribute("cartTotal", cartService.calculateTotal(cart));
         model.addAttribute("paymentStrategies", orderService.getAvailablePaymentStrategies());
+        model.addAttribute("checkoutToken", checkoutState.getCurrentToken());
     }
 
     private long parsePositiveQuantity(String raw) {
