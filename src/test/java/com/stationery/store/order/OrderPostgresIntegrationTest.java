@@ -352,6 +352,18 @@ class OrderPostgresIntegrationTest {
     }
 
     @Test
+    void unfinishedOrderDetailsAreUnavailableToOwnerAndManager() {
+        UserAccount staff = createUser("STAFF");
+        UserAccount manager = createUser("MANAGER");
+        var order = orderManagement.save(new Order(staff.getId(), org.salespointframework.payment.Cash.CASH));
+
+        assertThatThrownBy(() -> orderService.getOrderFor(order.getId(), staff))
+                .isInstanceOf(OrderNotFoundException.class);
+        assertThatThrownBy(() -> orderService.getOrderFor(order.getId(), manager))
+                .isInstanceOf(OrderNotFoundException.class);
+    }
+
+    @Test
     void orderHistoryPaginatesWithinTheCashiersOwnOrders() {
         Product pen = createProduct(25, 5_000);
         UserAccount owner = createUser("STAFF");

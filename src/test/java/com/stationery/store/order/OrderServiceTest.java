@@ -28,6 +28,7 @@ import org.salespointframework.catalog.Catalog;
 import org.salespointframework.catalog.Product;
 import org.salespointframework.order.Cart;
 import org.salespointframework.order.Order;
+import org.salespointframework.order.Order.OrderIdentifier;
 import org.salespointframework.order.OrderManagement;
 import org.salespointframework.order.OrderStatus;
 import org.salespointframework.payment.Cash;
@@ -191,11 +192,13 @@ class OrderServiceTest {
 
     @Test
     void getOrderFor_deniesStaffAccessingAnotherUsersOrder_butAllowsManager() {
-        Order otherOrder = new Order(UserAccountIdentifier.of("staff-2"), Cash.CASH);
-        when(orderManagement.get(otherOrder.getId())).thenReturn(Optional.of(otherOrder));
+        Order otherOrder = org.mockito.Mockito.spy(new Order(UserAccountIdentifier.of("staff-2"), Cash.CASH));
+        var id = OrderIdentifier.of("other-order");
+        when(otherOrder.isCompleted()).thenReturn(true);
+        when(orderManagement.get(id)).thenReturn(Optional.of(otherOrder));
 
-        assertThatThrownBy(() -> orderService.getOrderFor(otherOrder.getId(), staffUser))
+        assertThatThrownBy(() -> orderService.getOrderFor(id, staffUser))
                 .isInstanceOf(OrderAccessDeniedException.class);
-        assertThat(orderService.getOrderFor(otherOrder.getId(), managerUser)).isSameAs(otherOrder);
+        assertThat(orderService.getOrderFor(id, managerUser)).isSameAs(otherOrder);
     }
 }

@@ -174,6 +174,9 @@ public class OrderService {
         if (!isManager && !isOwner) {
             throw new OrderAccessDeniedException();
         }
+        if (!order.isCompleted()) {
+            throw new OrderNotFoundException();
+        }
         return initializeCollections(order);
     }
 
