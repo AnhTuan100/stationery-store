@@ -703,6 +703,10 @@ tbody tr:hover{
     }
 }
 @media(max-width:580px){
+    .button-small{
+        min-height:44px;
+        min-width:44px
+    }
     .header-inner,.page,.site-footer{
         width:calc(100% - 28px)
     }
