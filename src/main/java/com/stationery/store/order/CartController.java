@@ -183,7 +183,7 @@ public class CartController {
                             ex.getRequestedQuantity(),
                             ex.getAvailableQuantity()));
         } catch (EmptyCartException | ProductDiscontinuedException | ProductNotFoundException
-                 | InvalidQuantityException | PaymentFailedException ex) {
+                 | InvalidQuantityException | PaymentFailedException | CartPriceChangedException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         } catch (OrderCompletionFailure ex) {
             redirectAttributes.addFlashAttribute(

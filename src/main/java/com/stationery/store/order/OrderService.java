@@ -98,6 +98,8 @@ public class OrderService {
         }
         productStockLock.lockProductsInOrder(productIds);
 
+        var refreshedCart = new Cart();
+        boolean priceChanged = false;
         for (CartItem item : cart) {
             long quantity = item.getQuantity().getAmount().longValueExact();
             if (quantity <= 0) {
@@ -115,7 +117,16 @@ public class OrderService {
             }
 
             // OrderLine captures productName and price snapshot at the time of sale.
-            order.addOrderLine(freshProduct, Quantity.of(quantity));
+            var saleQuantity = Quantity.of(quantity);
+            order.addOrderLine(freshProduct, saleQuantity);
+            refreshedCart.addOrUpdateItem(freshProduct, saleQuantity);
+            priceChanged |= !item.getPrice().isEqualTo(freshProduct.getPrice().multiply(quantity));
+        }
+
+        if (priceChanged) {
+            cart.clear();
+            refreshedCart.forEach(item -> cart.addOrUpdateItem(item.getProduct(), item.getQuantity()));
+            throw new CartPriceChangedException();
         }
 
         // Prevent Currency mismatch (VND vs Salespoint's default EUR 0 empty ChargeLines total)

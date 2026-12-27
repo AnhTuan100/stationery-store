@@ -332,6 +332,26 @@ class OrderPostgresIntegrationTest {
     }
 
     @Test
+    void changedPriceRequiresConfirmationBeforeSavingOrderOrDeductingStock() {
+        Product product = createProduct(3, 5000);
+        UserAccount staff = createUser("STAFF");
+        var cart = new Cart();
+        cart.addOrUpdateItem(product, Quantity.of(2));
+        transaction().executeWithoutResult(status ->
+                catalog.findById(product.getId()).orElseThrow().setPrice(Money.of(6000, "VND")));
+
+        assertThatThrownBy(() -> orderService.checkout(cart, staff, CashPaymentStrategy.CODE))
+                .isInstanceOf(CartPriceChangedException.class);
+        assertThat(cart.iterator().next().getPrice()).isEqualTo(Money.of(12000, "VND"));
+        assertThat(orderService.findOrdersFor(staff, 0).getContent()).isEmpty();
+        assertThat(stockOf(product)).isEqualTo(3);
+
+        var order = orderService.checkout(cart, staff, CashPaymentStrategy.CODE);
+        assertThat(order.getTotal()).isEqualTo(Money.of(12000, "VND"));
+        assertThat(stockOf(product)).isEqualTo(1);
+    }
+
+    @Test
     void orderHistoryPaginatesWithinTheCashiersOwnOrders() {
         Product pen = createProduct(25, 5_000);
         UserAccount owner = createUser("STAFF");
