@@ -11,6 +11,11 @@
         </div>
         <a class="button" th:href="@{/inventory}">Về kho hàng</a>
     </div>
+    <div class="actions" data-inventory-live th:attr="data-url=@{/inventory/alerts}" data-targets="stock-alerts">
+        <span class="muted" role="status" aria-live="polite">Tự cập nhật cảnh báo mỗi 5 giây.</span>
+        <button type="button" class="button button-small" data-stock-refresh>Làm mới cảnh báo</button>
+    </div>
+    <div id="stock-alerts">
     <dl class="ledger-stock-summary ledger-summary-two" aria-label="Tóm tắt cảnh báo">
         <div><dt>Sắp hết hàng</dt><dd th:text="${stockAlerts.lowStockCount}">0</dd></div>
         <div><dt>Hết hàng</dt><dd th:text="${stockAlerts.outOfStockCount}">0</dd></div>
@@ -40,7 +45,9 @@
             </table>
         </div>
     </section>
+    </div>
 </main>
 <footer th:replace="~{fragments/store :: footer}"></footer>
+<script th:src="@{/js/inventory-live.js}" defer></script>
 </body>
 </html>

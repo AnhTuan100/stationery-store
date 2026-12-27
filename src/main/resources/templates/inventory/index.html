@@ -14,11 +14,11 @@
             <a class="button" th:href="@{/inventory/history}">Lịch sử nhập hàng</a>
         </div>
     </div>
-    <dl class="ledger-stock-summary" aria-label="Tóm tắt tồn kho">
-        <div><dt>Mặt hàng</dt><dd th:text="${#lists.size(inventoryItems)}">0</dd></div>
-        <div><dt>Hết hàng</dt><dd th:text="${outOfStockCount}">0</dd></div>
-        <div><dt>Sắp hết hàng</dt><dd th:text="${stockAlerts.lowStockCount}">0</dd></div>
-    </dl>
+    <div class="actions" data-inventory-live th:attr="data-url=@{/inventory/status}" data-targets="stock-summary,stock-table">
+        <span class="muted" role="status" aria-live="polite">Tự cập nhật tồn kho mỗi 5 giây.</span>
+        <button type="button" class="button button-small" data-stock-refresh>Làm mới tồn kho</button>
+    </div>
+    <dl th:replace="~{inventory/stock-status :: summary}"></dl>
     <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
     <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
     <section class="sales-sheet store-ledger ledger-import" th:if="${canImportStock}" aria-labelledby="import-title">
@@ -47,26 +47,13 @@
             </div>
         </form>
     </section>
-    <section class="sales-sheet store-ledger" aria-labelledby="stock-title">
-        <div class="sales-sheet-header ledger-section-heading"><h2 id="stock-title">Tồn kho hiện tại</h2><a class="text-link" th:href="@{/products}">Danh mục sản phẩm</a></div>
-        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="stock-title"><table>
-            <thead><tr><th scope="col">Sản phẩm</th><th scope="col" class="num">Giá bán</th><th scope="col" class="num">Số lượng tồn</th><th scope="col">Trạng thái</th></tr></thead>
-            <tbody>
-                <tr th:if="${#lists.isEmpty(inventoryItems)}"><td colspan="4" class="empty">Chưa có sản phẩm trong kho. Thêm sản phẩm vào danh mục để bắt đầu.</td></tr>
-                <tr th:each="item : ${inventoryItems}">
-                    <th scope="row" th:text="${item.product.name}">Tên sản phẩm</th>
-                    <td class="num" th:text="${#numbers.formatDecimal(item.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'"></td>
-                    <td class="num" th:text="${#numbers.formatDecimal(item.quantity.amount, 0, 'POINT', 0, 'COMMA')}"></td>
-                    <td><span class="badge" th:with="low=${stockAlerts.isLowStock(item.product.id.toString())}" th:classappend="${!item.quantity.positive ? 'badge-out' : (low ? 'badge-low' : 'ledger-badge-active')}" th:text="${!item.quantity.positive ? 'Hết hàng' : (low ? 'Sắp hết hàng' : 'Còn hàng')}"></span></td>
-                </tr>
-            </tbody>
-        </table></div>
-    </section>
+    <section th:replace="~{inventory/stock-status :: table}"></section>
     <section class="sales-sheet store-ledger" aria-labelledby="history-title">
         <div class="sales-sheet-header ledger-section-heading"><h2 id="history-title">Nhập hàng gần đây</h2><a class="text-link" th:href="@{/inventory/history}">Xem tất cả</a></div>
         <div th:replace="~{fragments/import-records :: records(${recentImports})}"></div>
     </section>
 </main>
 <footer th:replace="~{fragments/store :: footer}"></footer>
+<script th:src="@{/js/inventory-live.js}" defer></script>
 </body>
 </html>

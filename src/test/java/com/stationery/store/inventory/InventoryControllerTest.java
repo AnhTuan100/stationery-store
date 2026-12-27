@@ -79,6 +79,19 @@ class InventoryControllerTest {
     }
 
     @Test
+    void stockStatusReadsCurrentStockWithoutLoadingImportFormOrHistory() throws Exception {
+        when(inventoryService.findAllItems()).thenReturn(Streamable.of(new UniqueInventoryItem(notebook, Quantity.of(4))));
+        mockMvc.perform(get("/inventory/status"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("inventory/stock-status :: snapshot"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", "no-store"))
+                .andExpect(model().attribute("outOfStockCount", 0L));
+        verify(inventoryService, never()).findRecentImports();
+        verify(catalog, never()).findAll();
+        verify(inventoryService, never()).importStock(any(), anyLong(), any(), any());
+    }
+
+    @Test
     void viewInventory_showsImportFormForManager() throws Exception {
         UniqueInventoryItem item = new UniqueInventoryItem(notebook, Quantity.of(12));
         when(inventoryService.findAllItems()).thenReturn(Streamable.of(item));

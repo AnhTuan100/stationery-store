@@ -282,6 +282,38 @@ class InventoryPostgresIntegrationTest {
         assertThat(orders.findBy(users.get(user).orElseThrow()).stream().filter(Order::isCompleted)).hasSize(1);
     }
 
+    @Test
+    void fiveStaffSellingTogetherCannotOversellAndSnapshotShowsCommittedStock() throws Exception {
+        Product product = product(10, "EUR");
+        var staff = java.util.stream.IntStream.range(0, 5).mapToObj(i -> testUser("STAFF")).toList();
+        var ready = new CountDownLatch(5);
+        var start = new CountDownLatch(1);
+        int completed = 0;
+        try (var executor = Executors.newFixedThreadPool(5)) {
+            var futures = staff.stream().map(user -> executor.submit(() -> {
+                ready.countDown();
+                if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("start timeout");
+                try {
+                    complete(product, 3, user, new AtomicReference<>(), false);
+                    return true;
+                } catch (InsufficientStockException expected) {
+                    return false;
+                }
+            })).toList();
+            try { assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue(); }
+            finally { start.countDown(); }
+            for (var future : futures) if (future.get(45, TimeUnit.SECONDS)) completed++;
+        }
+        assertThat(completed).isEqualTo(3);
+        assertThat(quantity(product)).isEqualTo(1);
+        var session = login("STAFF");
+        var snapshot = mvc.perform(get("/inventory/status").session(session))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(snapshot).contains("data-product-id=\"" + product.getId() + "\" data-quantity=\"1\"");
+        mvc.perform(get("/inventory/status")).andExpect(status().is3xxRedirection());
+        assertThat(quantity(product)).isEqualTo(1);
+    }
+
     private String csrf(MvcResult result) throws Exception {
         var matcher = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"")
                 .matcher(result.getResponse().getContentAsString());

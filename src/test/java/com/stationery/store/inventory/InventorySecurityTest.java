@@ -45,6 +45,19 @@ class InventorySecurityTest {
     private StockAlertController stockAlertController;
 
     @Test
+    void stockSnapshotIsRestrictedToManagerAndStaff() {
+        when(inventoryService.findAllItems()).thenReturn(Streamable.empty());
+        for (String role : List.of("ROLE_MANAGER", "ROLE_STAFF")) {
+            authenticateAs("user", role);
+            assertThat(inventoryController.stockStatus(new ConcurrentModel(), new org.springframework.mock.web.MockHttpServletResponse()))
+                    .isEqualTo("inventory/stock-status :: snapshot");
+        }
+        authenticateAs("other", "ROLE_OTHER");
+        assertThatThrownBy(() -> inventoryController.stockStatus(new ConcurrentModel(), new org.springframework.mock.web.MockHttpServletResponse()))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
     void managerAndStaffCanReadStockAlerts() {
         for (String role : List.of("ROLE_MANAGER", "ROLE_STAFF")) {
             authenticateAs("user", role);
