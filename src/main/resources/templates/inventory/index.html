@@ -24,6 +24,7 @@
     <section class="sales-sheet store-ledger ledger-import" th:if="${canImportStock}" aria-labelledby="import-title">
         <div class="sales-sheet-header"><h2 id="import-title">Nhập hàng</h2></div>
         <form th:action="@{/inventory/import}" th:object="${importForm}" method="post" novalidate>
+            <input type="hidden" th:field="*{requestToken}">
             <div class="form-grid ledger-import-fields">
                 <div class="field">
                     <label for="productId">Sản phẩm</label>

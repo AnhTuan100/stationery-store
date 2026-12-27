@@ -340,7 +340,7 @@ class InventoryPostgresIntegrationTest {
         MvcResult form = mvc.perform(get("/inventory").session(manager)).andExpect(status().isOk()).andReturn();
         mvc.perform(post("/inventory/import").session(manager)
                         .param("productId", product.getId().toString()).param("quantity", "2")
-                        .param("note", "TEST_ONLY security").param("_csrf", csrf(form)))
+                        .param("note", "TEST_ONLY security").param("requestToken", importToken(form)).param("_csrf", csrf(form)))
                 .andExpect(status().is3xxRedirection());
         assertThat(quantity(product)).isEqualTo(2);
         MockHttpSession staff = login("STAFF");
@@ -354,6 +354,114 @@ class InventoryPostgresIntegrationTest {
         mvc.perform(get("/inventory")).andExpect(status().is3xxRedirection());
         assertThat(quantity(product)).isEqualTo(2);
         assertThat(inventory.findImportHistoryByProduct(product.getId())).hasSize(1);
+    }
+
+    @Test
+    void repeatedImportSubmissionAddsStockAndAuditOnlyOnce() throws Exception {
+        Product product = product(0);
+        MockHttpSession manager = login("MANAGER");
+        MvcResult form = mvc.perform(get("/inventory").session(manager)).andReturn();
+        String requestToken = importToken(form);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post("/inventory/import").session(manager)
+                            .param("requestToken", requestToken)
+                            .param("productId", product.getId().toString()).param("quantity", "2")
+                            .param("note", "same request").param("_csrf", csrf(form)))
+                    .andExpect(status().is3xxRedirection());
+        }
+        assertThat(quantity(product)).isEqualTo(2);
+        assertThat(inventory.findImportHistoryByProduct(product.getId())).hasSize(1);
+    }
+
+    @Test
+    void concurrentHttpImportsWithSameTokenCommitOneStockChange() throws Exception {
+        Product product = product(0);
+        MockHttpSession manager = login("MANAGER");
+        MvcResult form = mvc.perform(get("/inventory").session(manager)).andReturn();
+        String token = importToken(form), csrfToken = csrf(form);
+        var start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var attempts = List.of(1, 2).stream().map(i -> executor.submit(() -> {
+                if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("timeout");
+                return mvc.perform(post("/inventory/import").session(manager)
+                                .param("requestToken", token).param("productId", product.getId().toString())
+                                .param("quantity", "2").param("_csrf", csrfToken))
+                        .andExpect(status().is3xxRedirection()).andReturn();
+            })).toList();
+            start.countDown();
+            for (var result : attempts) assertThat(result.get(30, TimeUnit.SECONDS).getFlashMap().containsKey("successMessage")).isTrue();
+        }
+        assertThat(quantity(product)).isEqualTo(2);
+        assertThat(inventory.findImportHistoryByProduct(product.getId())).hasSize(1);
+    }
+
+    @Test
+    void separateImportFormsAllowSeparateReceiptsAndRejectChangedReplay() throws Exception {
+        Product product = product(0);
+        MockHttpSession manager = login("MANAGER");
+        MvcResult first = mvc.perform(get("/inventory").session(manager)).andReturn();
+        MvcResult second = mvc.perform(get("/inventory").session(manager)).andReturn();
+        assertThat(importToken(first)).isNotEqualTo(importToken(second));
+        for (var form : List.of(first, second)) {
+            mvc.perform(post("/inventory/import").session(manager)
+                            .param("requestToken", importToken(form))
+                            .param("productId", product.getId().toString()).param("quantity", "2")
+                            .param("_csrf", csrf(form)))
+                    .andExpect(status().is3xxRedirection());
+        }
+        var changed = mvc.perform(post("/inventory/import").session(manager)
+                        .param("requestToken", importToken(first))
+                        .param("productId", product.getId().toString()).param("quantity", "3")
+                        .param("_csrf", csrf(first)))
+                .andExpect(status().is3xxRedirection()).andReturn();
+        assertThat(changed.getFlashMap().containsKey("errorMessage")).isTrue();
+        assertThat(quantity(product)).isEqualTo(4);
+        assertThat(inventory.findImportHistoryByProduct(product.getId())).hasSize(2);
+    }
+
+    @Test
+    void validationFailureKeepsTheFormRetryableWithoutRecordingStock() throws Exception {
+        Product product = product(0);
+        MockHttpSession manager = login("MANAGER");
+        MvcResult form = mvc.perform(get("/inventory").session(manager)).andReturn();
+        String token = importToken(form);
+        var invalid = mvc.perform(post("/inventory/import").session(manager)
+                        .param("requestToken", token).param("productId", product.getId().toString())
+                        .param("quantity", "0").param("_csrf", csrf(form))).andReturn();
+        assertThat(quantity(product)).isZero();
+        var retry = mvc.perform(get("/inventory").session(manager).flashAttrs(invalid.getFlashMap()))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(importToken(retry)).isEqualTo(token);
+        mvc.perform(post("/inventory/import").session(manager)
+                        .param("requestToken", token).param("productId", product.getId().toString())
+                        .param("quantity", "2").param("_csrf", csrf(retry)))
+                .andExpect(status().is3xxRedirection());
+        assertThat(quantity(product)).isEqualTo(2);
+        assertThat(inventory.findImportHistoryByProduct(product.getId())).hasSize(1);
+    }
+
+    @Test
+    void anotherSessionsTokenAndMissingTokenCannotImportStock() throws Exception {
+        Product product = product(0);
+        MockHttpSession first = login("MANAGER"), second = login("MANAGER");
+        MvcResult firstForm = mvc.perform(get("/inventory").session(first)).andReturn();
+        MvcResult secondForm = mvc.perform(get("/inventory").session(second)).andReturn();
+        for (String token : List.of("", importToken(firstForm))) {
+            var rejected = mvc.perform(post("/inventory/import").session(second)
+                            .param("requestToken", token).param("productId", product.getId().toString())
+                            .param("quantity", "2").param("_csrf", csrf(secondForm)))
+                    .andExpect(status().is3xxRedirection()).andReturn();
+            assertThat(rejected.getFlashMap().containsKey("errorMessage")).isTrue();
+        }
+        assertThat(quantity(product)).isZero();
+        assertThat(inventory.findImportHistoryByProduct(product.getId())).isEmpty();
+    }
+
+    private String importToken(MvcResult result) throws Exception {
+        var matcher = Pattern.compile("name=\"requestToken\"[^>]*value=\"([^\"]+)\"")
+                .matcher(result.getResponse().getContentAsString());
+        assertThat(matcher.find()).as("stock import form has a one-time request token").isTrue();
+        return matcher.group(1);
     }
 
     @AfterAll

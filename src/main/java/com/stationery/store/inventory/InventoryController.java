@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.SessionAttributes;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
@@ -30,6 +31,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  */
 @Controller
 @RequestMapping("/inventory")
+@SessionAttributes("stockImportState")
 public class InventoryController {
 
     private static final Role MANAGER_ROLE = Role.of("MANAGER");
@@ -44,12 +46,18 @@ public class InventoryController {
         this.stockAlerts = stockAlerts;
     }
 
+    @ModelAttribute("stockImportState")
+    StockImportState initializeImportState() {
+        return new StockImportState();
+    }
+
     /**
      * Displays current inventory levels, out-of-stock summary, and the stock import form (FR-05, FR-06).
      */
     @GetMapping
     @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
-    public String viewInventory(Model model, @LoggedIn Optional<UserAccount> currentUser) {
+    public String viewInventory(Model model, @LoggedIn Optional<UserAccount> currentUser,
+            @ModelAttribute("stockImportState") StockImportState importState) {
         populateStock(model);
         List<StockImportRecord> recentImports = inventoryService.findRecentImports();
         boolean canImportStock = currentUser
@@ -63,6 +71,10 @@ public class InventoryController {
             model.addAttribute("products", catalog.findAll().toList());
             if (!model.containsAttribute("importForm")) {
                 model.addAttribute("importForm", new StockImportForm());
+            }
+            StockImportForm form = (StockImportForm) model.getAttribute("importForm");
+            if (!importState.recognizes(form.getRequestToken())) {
+                form.setRequestToken(importState.issueToken());
             }
         }
         return "inventory/index";
@@ -92,6 +104,7 @@ public class InventoryController {
     public String importStock(
             @Valid @ModelAttribute("importForm") StockImportForm form,
             BindingResult bindingResult,
+            @ModelAttribute("stockImportState") StockImportState importState,
             @LoggedIn Optional<UserAccount> currentUser,
             RedirectAttributes redirectAttributes) {
         if (bindingResult.hasErrors()) {
@@ -113,16 +126,18 @@ public class InventoryController {
 
         String actor = currentUser.map(UserAccount::getUsername).orElse("manager");
         try {
-            StockImportRecord record = inventoryService.importStock(
-                    product.get(), form.getQuantity(), actor, form.getNote());
-            redirectAttributes.addFlashAttribute(
-                    "successMessage",
-                    String.format(
-                            "Đã nhập +%d cho \"%s\" (tồn kho: %d → %d).",
-                            record.getQuantityAdded(),
-                            record.getProductName(),
-                            record.getStockBefore(),
-                            record.getStockAfter()));
+            var result = importState.submit(form.getRequestToken(), productId.toString(),
+                    form.getQuantity(), actor, form.getNote(),
+                    () -> inventoryService.importStock(product.get(), form.getQuantity(), actor, form.getNote()));
+            var receipt = result.receipt();
+            redirectAttributes.addFlashAttribute("successMessage", result.duplicate()
+                    ? "Phiếu nhập này đã được ghi nhận trước đó. Tồn kho không bị cộng lại."
+                    : String.format("Đã nhập +%d cho \"%s\" (tồn kho: %d → %d).",
+                            receipt.quantityAdded(), receipt.productName(), receipt.stockBefore(), receipt.stockAfter()));
+        } catch (StockImportState.InvalidSubmissionException ex) {
+            form.setRequestToken(null);
+            redirectAttributes.addFlashAttribute("importForm", form);
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         } catch (InvalidQuantityException ex) {
             redirectAttributes.addFlashAttribute("importForm", form);
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
