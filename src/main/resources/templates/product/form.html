@@ -12,6 +12,8 @@
     </div>
     <section class="sales-sheet product-form-sheet" aria-label="Thông tin sản phẩm">
         <form th:action="@{${formAction}}" th:object="${productForm}" method="post" novalidate>
+            <input th:if="${creationToken != null}" type="hidden" name="creationToken" th:value="${creationToken}">
+            <p class="notice notice-error" role="alert" th:if="${creationError}" th:text="${creationError}"></p>
             <p class="notice notice-error" role="alert" th:if="${#fields.hasAnyErrors()}">
                 Vui lòng kiểm tra các trường được đánh dấu bên dưới.
             </p>

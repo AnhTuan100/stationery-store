@@ -17,16 +17,23 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.SessionAttributes;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 @RequestMapping("/products")
+@SessionAttributes("productCreationState")
 public class ProductController {
 
     private final ProductService products;
 
     public ProductController(ProductService products) {
         this.products = products;
+    }
+
+    @ModelAttribute("productCreationState")
+    ProductCreationState initializeCreationState() {
+        return new ProductCreationState();
     }
 
     @GetMapping
@@ -53,25 +60,41 @@ public class ProductController {
 
     @GetMapping("/new")
     @PreAuthorize("hasRole('MANAGER')")
-    public String newForm(Model model) {
+    public String newForm(Model model,
+            @ModelAttribute("productCreationState") ProductCreationState creationState) {
         model.addAttribute("productForm", new ProductForm());
-        model.addAttribute("formAction", "/products");
-        model.addAttribute("formTitle", "Thêm sản phẩm");
-        return "product/form";
+        return renderCreationForm(model, creationState.issueToken());
     }
 
     @PostMapping
     @PreAuthorize("hasRole('MANAGER')")
     public String create(@Valid @ModelAttribute("productForm") ProductForm form,
-            BindingResult errors, Model model, RedirectAttributes redirect) {
+            BindingResult errors,
+            @RequestParam(name = "creationToken", required = false) String creationToken,
+            @ModelAttribute("productCreationState") ProductCreationState creationState,
+            Model model, RedirectAttributes redirect) {
         if (errors.hasErrors()) {
-            model.addAttribute("formAction", "/products");
-            model.addAttribute("formTitle", "Thêm sản phẩm");
-            return "product/form";
+            String token = creationState.recognizes(creationToken) ? creationToken : creationState.issueToken();
+            return renderCreationForm(model, token);
         }
-        products.create(form);
-        redirect.addFlashAttribute("message", "Đã thêm sản phẩm.");
+
+        var result = creationState.submit(creationToken, () -> products.create(form));
+        if (result == ProductCreationState.Result.EXPIRED) {
+            model.addAttribute("creationError", "Biểu mẫu đã hết hiệu lực. Hãy kiểm tra danh mục trước khi lưu lại.");
+            return renderCreationForm(model, creationState.issueToken());
+        }
+
+        redirect.addFlashAttribute("message", result == ProductCreationState.Result.CREATED
+                ? "Đã thêm sản phẩm."
+                : "Biểu mẫu này đã được lưu. Vui lòng mở biểu mẫu mới để thêm sản phẩm khác.");
         return "redirect:/products";
+    }
+
+    private String renderCreationForm(Model model, String token) {
+        model.addAttribute("formAction", "/products");
+        model.addAttribute("formTitle", "Thêm sản phẩm");
+        model.addAttribute("creationToken", token);
+        return "product/form";
     }
 
     @GetMapping("/{id}/edit")
