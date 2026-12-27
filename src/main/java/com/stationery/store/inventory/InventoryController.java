@@ -1,6 +1,7 @@
 package com.stationery.store.inventory;
 
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -49,18 +50,14 @@ public class InventoryController {
     @GetMapping
     @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
     public String viewInventory(Model model, @LoggedIn Optional<UserAccount> currentUser) {
-        List<UniqueInventoryItem> items = inventoryService.findAllItems().toList();
-        long outOfStockCount = items.stream().filter(item -> !item.getQuantity().isPositive()).count();
+        populateStock(model);
         List<StockImportRecord> recentImports = inventoryService.findRecentImports();
         boolean canImportStock = currentUser
                 .map(user -> user.hasRole(MANAGER_ROLE))
                 .orElse(false);
 
-        model.addAttribute("inventoryItems", items);
-        model.addAttribute("outOfStockCount", outOfStockCount);
         model.addAttribute("recentImports", recentImports);
         model.addAttribute("canImportStock", canImportStock);
-        model.addAttribute("stockAlerts", stockAlerts.forItems(items));
 
         if (canImportStock) {
             model.addAttribute("products", catalog.findAll().toList());
@@ -69,6 +66,22 @@ public class InventoryController {
             }
         }
         return "inventory/index";
+    }
+
+    /** Read-only snapshot for refreshing displayed stock without resetting the import form. */
+    @GetMapping("/status")
+    @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
+    public String stockStatus(Model model, HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        populateStock(model);
+        return "inventory/stock-status :: snapshot";
+    }
+
+    private void populateStock(Model model) {
+        List<UniqueInventoryItem> items = inventoryService.findAllItems().toList();
+        model.addAttribute("inventoryItems", items);
+        model.addAttribute("outOfStockCount", items.stream().filter(item -> !item.getQuantity().isPositive()).count());
+        model.addAttribute("stockAlerts", stockAlerts.forItems(items));
     }
 
     /**
