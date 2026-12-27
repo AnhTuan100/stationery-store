@@ -24,6 +24,12 @@ public class StoreViewAdvice {
                 ? "Quản lý" : "Nhân viên";
     }
 
+    @ModelAttribute("canSell")
+    public boolean canSell(Authentication authentication) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_STAFF"));
+    }
+
     @ModelAttribute("canViewReports")
     public boolean canViewReports(Authentication authentication) {
         return authentication != null && authentication.getAuthorities().stream()

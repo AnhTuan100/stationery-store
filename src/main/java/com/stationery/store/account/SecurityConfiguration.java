@@ -19,6 +19,7 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/login", "/error", "/css/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/inventory/import").hasRole("MANAGER")
+                        .requestMatchers("/cart", "/cart/**").hasRole("STAFF")
                         .anyRequest().authenticated())
                 .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/dashboard", false).permitAll())
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout").permitAll())

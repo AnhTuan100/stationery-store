@@ -423,6 +423,22 @@ class OrderPostgresIntegrationTest {
         return matcher.group(1);
     }
 
+    @Test
+    void onlyStaffCanAccessSalesWhileManagerCanStillViewOrders() throws Exception {
+        var manager = login("MANAGER");
+        var staff = login("STAFF");
+        mvc.perform(get("/cart").session(staff)).andExpect(status().isOk());
+        mvc.perform(get("/cart").session(manager)).andExpect(status().isForbidden());
+        mvc.perform(get("/cart/view").session(manager)).andExpect(status().isForbidden());
+        var history = mvc.perform(get("/orders").session(manager)).andExpect(status().isOk()).andReturn();
+        assertThat(history.getResponse().getContentAsString()).doesNotContain("href=\"/cart\"");
+        for (String path : List.of("/cart/items", "/cart/items/sample/update",
+                "/cart/items/sample/remove", "/cart/checkout")) {
+            mvc.perform(post(path).session(manager).param("_csrf", csrf(history)))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
     private MockHttpSession login(String role) throws Exception {
         String username = "test-nhu-http-" + UUID.randomUUID();
         String password = UUID.randomUUID().toString();

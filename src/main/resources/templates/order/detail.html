@@ -12,7 +12,7 @@
         </div>
         <div class="actions">
             <a class="button" th:href="@{/orders}">Về lịch sử đơn hàng</a>
-            <a class="button button-primary" th:href="@{/cart}">Bán hàng mới</a>
+            <a th:if="${canSell}" class="button button-primary" th:href="@{/cart}">Bán hàng mới</a>
         </div>
     </div>
 
