@@ -12,6 +12,7 @@ import com.stationery.store.StationeryStoreApplication;
 import com.stationery.store.inventory.InsufficientStockException;
 import com.stationery.store.inventory.InventoryService;
 import com.stationery.store.product.ProductService;
+import com.stationery.store.product.ProductForm;
 import java.sql.DriverManager;
 import java.util.List;
 import java.util.UUID;
@@ -297,6 +298,37 @@ class OrderPostgresIntegrationTest {
         assertThat(stockOf(lastPen)).isZero();
         int totalOrders = orderService.findOrdersFor(staff1, 0).getContent().size() + orderService.findOrdersFor(staff2, 0).getContent().size();
         assertThat(totalOrders).isEqualTo(1);
+    }
+
+    @Test
+    void editingAProductWaitsForDiscontinuationAndPreservesItsStatus() throws Exception {
+        Product product = createProduct(2, 5_000);
+        var form = new ProductForm();
+        form.setName("Updated pen");
+        form.setPrice(java.math.BigDecimal.valueOf(6000));
+        form.setBrand("Brand");
+        form.setCategory("Pens");
+        form.setUnit("Pen");
+
+        var editingStarted = new CountDownLatch(1);
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            transaction().executeWithoutResult(status -> {
+                productService.discontinue(product.getId());
+                var edit = executor.submit(() -> {
+                    editingStarted.countDown();
+                    productService.update(product.getId(), form);
+                });
+                assertThatThrownBy(() -> {
+                    assertThat(editingStarted.await(5, TimeUnit.SECONDS)).isTrue();
+                    edit.get(500, TimeUnit.MILLISECONDS);
+                }).isInstanceOf(TimeoutException.class);
+            });
+            executor.shutdown();
+            assertThat(executor.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
+        }
+        var updated = productService.get(product.getId());
+        assertThat(updated.product().getName()).isEqualTo("Updated pen");
+        assertThat(updated.details().isActive()).isFalse();
     }
 
     @Test
