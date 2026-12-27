@@ -524,6 +524,33 @@ class OrderPostgresIntegrationTest {
         }
     }
 
+    @Test
+    void managerCanReactivateWithoutChangingStockOrOrderHistory() throws Exception {
+        Product product = createProduct(3, 5000);
+        UserAccount cashier = createUser("STAFF");
+        var cart = new Cart();
+        cart.addOrUpdateItem(product, Quantity.of(1));
+        var order = orderService.checkout(cart, cashier, CashPaymentStrategy.CODE);
+        productService.discontinue(product.getId());
+        assertThat(productService.isAvailableForSale(product.getId())).isFalse();
+
+        String path = "/products/" + product.getId() + "/reactivate";
+        var staff = login("STAFF");
+        var staffPage = mvc.perform(get("/products").session(staff)).andExpect(status().isOk()).andReturn();
+        mvc.perform(post(path).session(staff).param("_csrf", csrf(staffPage)))
+                .andExpect(status().isForbidden());
+        assertThat(productService.isAvailableForSale(product.getId())).isFalse();
+
+        var manager = login("MANAGER");
+        var managerPage = mvc.perform(get("/products").session(manager)).andExpect(status().isOk()).andReturn();
+        mvc.perform(post(path).session(manager).param("_csrf", csrf(managerPage)))
+                .andExpect(status().is3xxRedirection());
+        assertThat(productService.isAvailableForSale(product.getId())).isTrue();
+        assertThat(productService.get(product.getId()).product().getId()).isEqualTo(product.getId());
+        assertThat(stockOf(product)).isEqualTo(2);
+        assertThat(orderService.getOrderFor(order.getId(), cashier).getTotal()).isEqualTo(Money.of(5000, "VND"));
+    }
+
     private MockHttpSession login(String role) throws Exception {
         String username = "test-nhu-http-" + UUID.randomUUID();
         String password = UUID.randomUUID().toString();

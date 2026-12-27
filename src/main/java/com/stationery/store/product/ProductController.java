@@ -112,6 +112,14 @@ public class ProductController {
         return "product/confirm-discontinuation";
     }
 
+    @PostMapping("/{id}/reactivate")
+    @PreAuthorize("hasRole('MANAGER')")
+    public String reactivate(@PathVariable String id, RedirectAttributes redirect) {
+        products.reactivate(ProductIdentifier.of(id));
+        redirect.addFlashAttribute("message", "Đã mở bán lại sản phẩm.");
+        return "redirect:/products";
+    }
+
     @PostMapping("/{id}/discontinue")
     @PreAuthorize("hasRole('MANAGER')")
     public String discontinue(@PathVariable String id, RedirectAttributes redirect) {
