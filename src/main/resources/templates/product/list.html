@@ -21,7 +21,7 @@
                 <td th:text="${entry.details.brand}"></td><td th:text="${entry.details.unit}"></td>
                 <td class="num" th:text="${#numbers.formatDecimal(entry.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'"></td>
                 <td><span class="badge" th:classappend="${entry.details.active ? '' : 'badge-out'}" th:text="${entry.details.active ? 'Đang bán' : 'Ngừng bán'}"></span></td>
-                <td th:if="${canManage}"><div class="actions"><a class="button button-small" th:href="@{/products/{id}/edit(id=${entry.product.id})}">Sửa</a><form th:if="${entry.details.active}" th:action="@{/products/{id}/discontinue(id=${entry.product.id})}" method="post"><button class="button button-small button-danger" type="submit">Ngừng bán</button></form></div></td>
+                <td th:if="${canManage}"><div class="actions"><a class="button button-small" th:href="@{/products/{id}/edit(id=${entry.product.id})}">Sửa</a><a th:if="${entry.details.active}" class="button button-small button-danger" th:href="@{/products/{id}/discontinue(id=${entry.product.id})}">Ngừng bán</a></div></td>
             </tr>
         </tbody>
     </table></div></section>
