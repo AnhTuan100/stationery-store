@@ -42,6 +42,15 @@ public class ProductController {
         return "product/list";
     }
 
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
+    public String detail(@PathVariable String id,
+            @LoggedIn Optional<UserAccount> currentUser, Model model) {
+        model.addAttribute("entry", products.get(ProductIdentifier.of(id)));
+        model.addAttribute("canManage", currentUser.map(user -> user.hasRole(Role.of("MANAGER"))).orElse(false));
+        return "product/detail";
+    }
+
     @GetMapping("/new")
     @PreAuthorize("hasRole('MANAGER')")
     public String newForm(Model model) {
