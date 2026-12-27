@@ -22,12 +22,15 @@
 
     <div class="sales-layout">
         <section class="sales-sheet" aria-labelledby="catalog-title"
-                 th:attr="data-availability-url=@{/cart/availability}">
+                 th:attr="data-products-url=@{/cart/products}">
             <div class="sales-sheet-header">
                 <div class="ledger-section-heading">
                     <h2 id="catalog-title">Chọn sản phẩm bán hàng</h2>
                     <button type="button" class="button button-small" data-refresh-stock>Làm mới tồn</button>
                 </div>
+                <p class="search-status muted" role="status" aria-live="polite" data-stock-status>
+                    Tự cập nhật tồn kho mỗi 5 giây.
+                </p>
                 <form class="sales-search" th:action="@{/cart}" method="get" role="search" data-live-search="sales-products">
                     <label for="q">Tên hoặc mã sản phẩm</label>
                     <div class="sales-search-controls">
@@ -38,7 +41,7 @@
                     <span class="search-status muted" role="status" aria-live="polite"></span>
                 </form>
             </div>
-            <div id="sales-products">
+            <div id="sales-products" th:fragment="productList">
                 <p class="sales-empty" th:if="${#lists.isEmpty(products)}">Không tìm thấy sản phẩm đang bán. Thử tên hoặc mã khác.</p>
                 <ul class="sales-list" th:unless="${#lists.isEmpty(products)}">
                     <li class="sales-product" th:each="entry : ${products}"

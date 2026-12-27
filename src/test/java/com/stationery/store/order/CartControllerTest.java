@@ -55,6 +55,8 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import java.util.Set;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+
 @ExtendWith(MockitoExtension.class)
 class CartControllerTest {
 
@@ -385,6 +387,7 @@ class CartControllerTest {
         mockMvc.perform(get("/cart/availability")
                         .param("productIds", pen.getId().toString(), discontinuedPen.getId().toString()))
                 .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$['" + pen.getId() + "'].stock").value(7))
                 .andExpect(jsonPath("$['" + pen.getId() + "'].active").value(true))
                 .andExpect(jsonPath("$['" + discontinuedPen.getId() + "'].stock").value(3))
@@ -393,7 +396,66 @@ class CartControllerTest {
         verify(inventoryService).findAllItems();
         verify(inventoryService, never()).getCurrentQuantity(any());
     }
+    @Test
+    void salesProducts_returnsActiveProductFragmentWithCurrentStockAndNoStoreHeader() throws Exception {
+        Product zeroStockPen = new Product("Bút hết hàng mở lại", Money.of(6_000, "VND"));
+        Product discontinuedPen = new Product("Bút ngừng bán", Money.of(4_000, "VND"));
+        ProductDetails activeDetails = new ProductDetails(pen.getId(), "Thiên Long", "cây");
+        ProductDetails zeroStockDetails = new ProductDetails(zeroStockPen.getId(), "Thiên Long", "cây");
+        ProductDetails discontinuedDetails = new ProductDetails(discontinuedPen.getId(), "Thiên Long", "cây");
+        discontinuedDetails.discontinue();
 
+        when(productService.search("bút")).thenReturn(List.of(
+                new ProductView(pen, activeDetails),
+                new ProductView(zeroStockPen, zeroStockDetails),
+                new ProductView(discontinuedPen, discontinuedDetails)));
+        when(inventoryService.findAllItems()).thenReturn(Streamable.of(
+                new UniqueInventoryItem(pen, Quantity.of(7)),
+                new UniqueInventoryItem(zeroStockPen, Quantity.of(0)),
+                new UniqueInventoryItem(discontinuedPen, Quantity.of(5))));
+
+        mockMvc.perform(get("/cart/products").param("q", "bút"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("order/cart :: productList"))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(model().attribute("query", "bút"))
+                .andExpect(model().attribute("products", List.of(
+                        new ProductView(pen, activeDetails),
+                        new ProductView(zeroStockPen, zeroStockDetails))))
+                .andExpect(model().attributeExists("stockByProductId"));
+
+        verify(inventoryService).findAllItems();
+        verify(inventoryService, never()).getCurrentQuantity(any());
+    }
+
+    @Test
+    void salesProducts_supportsEmptyResultWithoutError() throws Exception {
+        when(productService.search("khong-ton-tai")).thenReturn(List.of());
+        when(inventoryService.findAllItems()).thenReturn(Streamable.empty());
+
+        mockMvc.perform(get("/cart/products").param("q", "khong-ton-tai"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("order/cart :: productList"))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(model().attribute("query", "khong-ton-tai"))
+                .andExpect(model().attribute("products", List.of()));
+    }
+    @Test
+    void salesProducts_reflectsUpdatedProductNameAndPrice() throws Exception {
+        pen.setName("Bút bi TL-027 bản mới");
+        pen.setPrice(Money.of(9_000, "VND"));
+        ProductDetails details = new ProductDetails(pen.getId(), "Thiên Long", "hộp");
+
+        when(productService.search("")).thenReturn(List.of(new ProductView(pen, details)));
+        when(inventoryService.findAllItems())
+                .thenReturn(Streamable.of(new UniqueInventoryItem(pen, Quantity.of(10))));
+
+        mockMvc.perform(get("/cart/products"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("order/cart :: productList"))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(model().attribute("products", List.of(new ProductView(pen, details))));
+    }
     private record LoggedInUserResolver(Optional<UserAccount> user) implements HandlerMethodArgumentResolver {
         @Override
         public boolean supportsParameter(MethodParameter parameter) {

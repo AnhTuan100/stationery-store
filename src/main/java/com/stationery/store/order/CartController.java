@@ -35,6 +35,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.ResponseBody;
+import jakarta.servlet.http.HttpServletResponse;
 /**
  * Thin MVC controller managing the session-scoped Salespoint {@link Cart}
  * and simulated checkout flow (FR-07, FR-08, FR-09, FR-10, FR-11).
@@ -80,6 +81,29 @@ public class CartController {
             @ModelAttribute("cart") Cart cart,
             @ModelAttribute("cartCheckoutState") CartCheckoutState checkoutState,
             Model model) {
+        populateSalesProducts(q, model);
+        synchronized (checkoutState) {
+            populateCartSummary(cart, checkoutState, model);
+        }
+        return "order/cart";
+    }
+
+    /**
+     * Returns the server-rendered active product list fragment matching {@code q}
+     * with current stock levels for live sales-screen synchronization (FR-07, FR-09).
+     */
+    @GetMapping("/products")
+    @PreAuthorize("hasRole('STAFF')")
+    public String salesProducts(
+            @RequestParam(defaultValue = "") String q,
+            Model model,
+            HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        populateSalesProducts(q, model);
+        return "order/cart :: productList";
+    }
+
+    private void populateSalesProducts(String q, Model model) {
         List<ProductView> activeProducts = productService.search(q).stream()
                 .filter(view -> view.details() == null || view.details().isActive())
                 .toList();
@@ -94,10 +118,6 @@ public class CartController {
         model.addAttribute("products", activeProducts);
         model.addAttribute("stockByProductId", stockByProductId);
         model.addAttribute("query", q);
-        synchronized (checkoutState) {
-            populateCartSummary(cart, checkoutState, model);
-        }
-        return "order/cart";
     }
     /**
      * Returns current stock and active status in batch for products displayed on the sales screen (FR-07, FR-09).
@@ -106,7 +126,9 @@ public class CartController {
     @ResponseBody
     @PreAuthorize("hasRole('STAFF')")
     public Map<String, ProductAvailability> availability(
-            @RequestParam(name = "productIds", required = false) List<String> productIds) {
+            @RequestParam(name = "productIds", required = false) List<String> productIds,
+            HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
         Map<String, Long> stockByProductId = new LinkedHashMap<>();
         for (UniqueInventoryItem item : inventoryService.findAllItems()) {
             stockByProductId.put(
