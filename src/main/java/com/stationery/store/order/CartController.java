@@ -65,7 +65,7 @@ public class CartController {
      * Renders the product selection page for sales (FR-07).
      */
     @GetMapping
-    @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
+    @PreAuthorize("hasRole('STAFF')")
     public String viewCart(
             @RequestParam(defaultValue = "") String q,
             @ModelAttribute("cart") Cart cart,
@@ -92,14 +92,14 @@ public class CartController {
      * Renders the dedicated shopping cart & simulated checkout page (FR-07, FR-08, FR-09).
      */
     @GetMapping("/view")
-    @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
+    @PreAuthorize("hasRole('STAFF')")
     public String viewCartDetails(@ModelAttribute("cart") Cart cart, Model model) {
         populateCartSummary(cart, model);
         return "order/cart-detail";
     }
 
     @PostMapping("/items")
-    @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
+    @PreAuthorize("hasRole('STAFF')")
     public String addItem(
             @RequestParam(defaultValue = "") String q,
             @RequestParam(name = "productId", required = false) String productId,
@@ -131,7 +131,7 @@ public class CartController {
     }
 
     @PostMapping("/items/{cartItemId}/update")
-    @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
+    @PreAuthorize("hasRole('STAFF')")
     public String updateItem(
             @PathVariable String cartItemId,
             @RequestParam(name = "quantity", required = false) String quantityRaw,
@@ -158,7 +158,7 @@ public class CartController {
     }
 
     @PostMapping("/items/{cartItemId}/remove")
-    @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
+    @PreAuthorize("hasRole('STAFF')")
     public String removeItem(
             @PathVariable String cartItemId,
             @ModelAttribute("cart") Cart cart,
@@ -169,7 +169,7 @@ public class CartController {
     }
 
     @PostMapping("/checkout")
-    @PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")
+    @PreAuthorize("hasRole('STAFF')")
     public String checkout(
             @RequestParam(name = "paymentMethodCode", defaultValue = CashPaymentStrategy.CODE) String paymentMethodCode,
             @ModelAttribute("cart") Cart cart,

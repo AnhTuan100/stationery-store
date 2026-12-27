@@ -11,7 +11,7 @@
             <p th:unless="${isManager}">Các đơn hàng đã hoàn tất do bạn tạo.</p>
         </div>
         <div class="actions">
-            <a class="button button-primary" th:href="@{/cart}">Bán hàng mới</a>
+            <a th:if="${canSell}" class="button button-primary" th:href="@{/cart}">Bán hàng mới</a>
         </div>
     </div>
 

@@ -11,7 +11,7 @@
         </div>
         <div class="actions">
             <a class="button" th:if="${dashboard.manager}" th:href="@{/products/new}">Thêm sản phẩm</a>
-            <a class="button button-primary" th:href="@{/cart}">Tạo đơn bán hàng</a>
+            <a th:if="${canSell}" class="button button-primary" th:href="@{/cart}">Tạo đơn bán hàng</a>
         </div>
     </div>
     <section class="dashboard-metrics overview-metrics" aria-label="Số liệu hôm nay">
@@ -36,7 +36,7 @@
                     </thead>
                     <tbody>
                     <tr th:if="${#lists.isEmpty(dashboard.recentOrders)}">
-                        <td colspan="2" class="empty">Chưa có đơn hoàn tất. <a th:href="@{/cart}">Tạo đơn bán hàng</a></td>
+                        <td colspan="2" class="empty">Chưa có đơn hoàn tất. <a th:if="${canSell}" th:href="@{/cart}">Tạo đơn bán hàng</a></td>
                     </tr>
                     <tr th:each="order : ${dashboard.recentOrders}">
                         <th scope="row">
