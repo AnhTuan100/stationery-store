@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/store :: head('Yêu cầu không hợp lệ')}"></head>
+<body class="sales-counter">
+<header th:replace="~{fragments/store :: header('')}"></header>
+<main id="main" class="page sales-page recovery-page" tabindex="-1">
+    <section class="sales-sheet recovery-sheet" aria-labelledby="error-title">
+        <p class="recovery-code">Lỗi 400</p>
+        <div class="sales-heading">
+            <div>
+                <h1 id="error-title">Yêu cầu không hợp lệ</h1>
+                <p>Liên kết hoặc thông tin vừa gửi không hợp lệ. Hãy mở lại chức năng từ menu và thử lại.</p>
+            </div>
+        </div>
+        <div class="actions">
+            <a class="button button-primary" th:href="@{/dashboard}">Về tổng quan</a>
+            <a class="button" th:href="@{/products}">Danh mục sản phẩm</a>
+            <a class="button" th:href="@{/orders}">Lịch sử đơn hàng</a>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
+</body>
+</html>
