@@ -23,7 +23,8 @@
     <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
     <section class="sales-sheet store-ledger ledger-import" th:if="${canImportStock}" aria-labelledby="import-title">
         <div class="sales-sheet-header"><h2 id="import-title">Nhập hàng</h2></div>
-        <form th:action="@{/inventory/import}" th:object="${importForm}" method="post" novalidate>
+        <form th:action="@{/inventory/import}" th:object="${importForm}" method="post" data-stock-import-form novalidate>
+            <input type="hidden" th:field="*{requestToken}">
             <div class="form-grid ledger-import-fields">
                 <div class="field">
                     <label for="productId">Sản phẩm</label>
@@ -45,6 +46,7 @@
                 </div>
                 <div class="field-action"><button type="submit" class="button button-primary">Ghi nhận nhập kho</button></div>
             </div>
+            <p class="sales-empty" role="status" aria-live="polite" data-stock-import-status hidden></p>
         </form>
     </section>
     <section th:replace="~{inventory/stock-status :: table}"></section>
@@ -55,5 +57,6 @@
 </main>
 <footer th:replace="~{fragments/store :: footer}"></footer>
 <script th:src="@{/js/inventory-live.js}" defer></script>
+<script th:src="@{/js/stock-import.js}" defer></script>
 </body>
 </html>

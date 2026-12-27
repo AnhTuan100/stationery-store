@@ -56,6 +56,8 @@ class InventoryControllerTest {
     private MockMvc mockMvc;
     private UserAccount managerAccount;
     private Product notebook;
+    private StockImportState importState;
+    private String requestToken;
 
     @BeforeEach
     void setUp() {
@@ -63,6 +65,8 @@ class InventoryControllerTest {
         org.mockito.Mockito.lenient().when(managerAccount.getUsername()).thenReturn("trang_manager");
         org.mockito.Mockito.lenient().when(managerAccount.hasRole(Role.of("MANAGER"))).thenReturn(true);
 
+        importState = new StockImportState();
+        requestToken = importState.issueToken();
         mockMvc = buildMockMvc(Optional.of(managerAccount));
         notebook = new Product("Vo 200 trang Thien Long", Money.of(15_000, "VND"));
     }
@@ -138,7 +142,7 @@ class InventoryControllerTest {
         when(catalog.findById(notebook.getId())).thenReturn(Optional.of(notebook));
         when(inventoryService.importStock(notebook, 25L, "trang_manager", "Nhap bo sung")).thenReturn(saved);
 
-        mockMvc.perform(post("/inventory/import")
+        mockMvc.perform(post("/inventory/import").sessionAttr("stockImportState", importState).param("requestToken", requestToken)
                         .param("productId", notebook.getId().toString())
                         .param("quantity", "25")
                         .param("note", "Nhap bo sung"))
@@ -151,7 +155,7 @@ class InventoryControllerTest {
 
     @Test
     void importStock_rejectsNonPositiveQuantityAndRedirectsWithErrorMessage() throws Exception {
-        mockMvc.perform(post("/inventory/import")
+        mockMvc.perform(post("/inventory/import").sessionAttr("stockImportState", importState).param("requestToken", requestToken)
                         .param("productId", notebook.getId().toString())
                         .param("quantity", "0"))
                 .andExpect(status().is3xxRedirection())
@@ -163,7 +167,7 @@ class InventoryControllerTest {
 
     @Test
     void importStock_preservesDecimalInputAndResolvesReadableFieldError() throws Exception {
-        var response = mockMvc.perform(post("/inventory/import")
+        var response = mockMvc.perform(post("/inventory/import").sessionAttr("stockImportState", importState).param("requestToken", requestToken)
                         .param("productId", notebook.getId().toString())
                         .param("quantity", "1.5")
                         .param("note", "Nhập bổ sung"))
@@ -188,7 +192,7 @@ class InventoryControllerTest {
     void importStock_redirectsWithErrorMessage_whenProductDoesNotExist() throws Exception {
         when(catalog.findById(notebook.getId())).thenReturn(Optional.empty());
 
-        mockMvc.perform(post("/inventory/import")
+        mockMvc.perform(post("/inventory/import").sessionAttr("stockImportState", importState).param("requestToken", requestToken)
                         .param("productId", notebook.getId().toString())
                         .param("quantity", "10"))
                 .andExpect(status().is3xxRedirection())
@@ -216,7 +220,7 @@ class InventoryControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {"-3", "1.5", "", "9223372036854775808"})
     void importStock_rejectsInvalidOrUnrepresentableQuantity(String quantity) throws Exception {
-        mockMvc.perform(post("/inventory/import")
+        mockMvc.perform(post("/inventory/import").sessionAttr("stockImportState", importState).param("requestToken", requestToken)
                         .param("productId", notebook.getId().toString())
                         .param("quantity", quantity))
                 .andExpect(status().is3xxRedirection())
@@ -227,9 +231,9 @@ class InventoryControllerTest {
 
     @Test
     void importStock_rejectsMissingProductAndOverlongNote() throws Exception {
-        mockMvc.perform(post("/inventory/import").param("productId", " ").param("quantity", "1"))
+        mockMvc.perform(post("/inventory/import").sessionAttr("stockImportState", importState).param("requestToken", requestToken).param("productId", " ").param("quantity", "1"))
                 .andExpect(flash().attributeExists("errorMessage"));
-        mockMvc.perform(post("/inventory/import")
+        mockMvc.perform(post("/inventory/import").sessionAttr("stockImportState", importState).param("requestToken", requestToken)
                         .param("productId", notebook.getId().toString())
                         .param("quantity", "1").param("note", "x".repeat(501)))
                 .andExpect(flash().attributeExists("errorMessage"));
@@ -241,7 +245,7 @@ class InventoryControllerTest {
         when(catalog.findById(notebook.getId())).thenReturn(Optional.of(notebook));
         when(inventoryService.importStock(notebook, 1L, "trang_manager", "test"))
                 .thenThrow(new CannotAcquireLockException("test lock timeout"));
-        mockMvc.perform(post("/inventory/import")
+        mockMvc.perform(post("/inventory/import").sessionAttr("stockImportState", importState).param("requestToken", requestToken)
                         .param("productId", notebook.getId().toString())
                         .param("quantity", "1").param("note", "test"))
                 .andExpect(status().is3xxRedirection())

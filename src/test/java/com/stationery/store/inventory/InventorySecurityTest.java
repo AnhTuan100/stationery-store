@@ -87,6 +87,7 @@ class InventorySecurityTest {
         assertThatThrownBy(() -> inventoryController.importStock(
                         form,
                         new BeanPropertyBindingResult(form, "importForm"),
+                        new StockImportState(),
                         Optional.empty(),
                         new RedirectAttributesModelMap()))
                 .isInstanceOf(AccessDeniedException.class);
@@ -103,6 +104,7 @@ class InventorySecurityTest {
         String view = inventoryController.importStock(
                 form,
                 new BeanPropertyBindingResult(form, "importForm"),
+                new StockImportState(),
                 Optional.empty(),
                 new RedirectAttributesModelMap());
 
@@ -117,7 +119,7 @@ class InventorySecurityTest {
         when(inventoryService.findImportHistory()).thenReturn(List.of());
         when(catalog.findAll()).thenReturn(Streamable.empty());
 
-        assertThat(inventoryController.viewInventory(new ConcurrentModel(), Optional.empty()))
+        assertThat(inventoryController.viewInventory(new ConcurrentModel(), Optional.empty(), new StockImportState()))
                 .isEqualTo("inventory/index");
         assertThat(inventoryController.viewImportHistory(null, new ConcurrentModel()))
                 .isEqualTo("inventory/history");
@@ -127,7 +129,7 @@ class InventorySecurityTest {
     void unauthenticatedUserIsDeniedFromInventoryViews() {
         SecurityContextHolder.clearContext();
 
-        assertThatThrownBy(() -> inventoryController.viewInventory(new ConcurrentModel(), Optional.empty()))
+        assertThatThrownBy(() -> inventoryController.viewInventory(new ConcurrentModel(), Optional.empty(), new StockImportState()))
                 .isInstanceOf(Exception.class);
     }
 
