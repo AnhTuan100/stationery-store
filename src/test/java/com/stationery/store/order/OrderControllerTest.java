@@ -85,7 +85,7 @@ class OrderControllerTest {
         mvc.perform(get("/orders"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("order/list"))
-                .andExpect(content().string(containsString("Vai trò Nhân viên bán hàng")))
+                .andExpect(content().string(containsString("Các đơn hàng đã hoàn tất do bạn tạo.")))
                 .andExpect(content().string(containsString("nhu_staff")));
     }
 
@@ -99,7 +99,7 @@ class OrderControllerTest {
         mvc.perform(get("/orders"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("order/list"))
-                .andExpect(content().string(containsString("Vai trò Quản lý")));
+                .andExpect(content().string(containsString("Tất cả đơn hàng đã hoàn tất của cửa hàng.")));
     }
 
     @Test

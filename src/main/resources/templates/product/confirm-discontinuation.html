@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/store :: head('Xác nhận ngừng bán')}"></head>
+<body class="sales-counter">
+<header th:replace="~{fragments/store :: header('products')}"></header>
+<main id="main" class="page sales-page form-page" tabindex="-1">
+    <div class="sales-heading">
+        <div><h1>Xác nhận ngừng bán</h1></div>
+    </div>
+    <section class="sales-sheet decision-sheet" aria-labelledby="product-title">
+        <h2 id="product-title" th:text="${entry.product.name}">Tên sản phẩm</h2>
+        <p class="ledger-meta decision-code" th:text="|Mã sản phẩm: ${entry.product.id}|">Mã sản phẩm</p>
+        <p>Sản phẩm sẽ ngừng xuất hiện trong danh mục bán hàng. Tồn kho và các đơn đã lập vẫn được lưu.</p>
+        <form class="form-actions" th:action="@{/products/{id}/discontinue(id=${entry.product.id})}" method="post">
+            <a class="button" th:href="@{/products}">Hủy</a>
+            <button class="button button-danger decision-button" type="submit">Xác nhận ngừng bán</button>
+        </form>
+    </section>
+</main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
+</body>
+</html>

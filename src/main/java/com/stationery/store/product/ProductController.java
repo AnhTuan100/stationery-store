@@ -96,6 +96,13 @@ public class ProductController {
         return "redirect:/products";
     }
 
+    @GetMapping("/{id}/discontinue")
+    @PreAuthorize("hasRole('MANAGER')")
+    public String confirmDiscontinuation(@PathVariable String id, Model model) {
+        model.addAttribute("entry", products.get(ProductIdentifier.of(id)));
+        return "product/confirm-discontinuation";
+    }
+
     @PostMapping("/{id}/discontinue")
     @PreAuthorize("hasRole('MANAGER')")
     public String discontinue(@PathVariable String id, RedirectAttributes redirect) {

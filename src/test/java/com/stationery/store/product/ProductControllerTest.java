@@ -74,6 +74,23 @@ class ProductControllerTest {
     }
 
     @Test
+    void managementFormsSubmitWithinTheApplicationContextPath() throws Exception {
+        authenticate("MANAGER");
+        Product pen = new Product("Bút bi", Money.of(5000, "VND"));
+        when(products.get(pen.getId())).thenReturn(
+                new ProductView(pen, new ProductDetails(pen.getId(), "Thiên Long", "cây")));
+
+        mvc.perform(get("/store/products/new").contextPath("/store"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("action=\"/store/products\"")));
+
+        mvc.perform(get("/store/products/{id}/edit", pen.getId()).contextPath("/store"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "action=\"/store/products/" + pen.getId() + "\"")));
+    }
+
+    @Test
     void rejectsInvalidPriceOnProductForm() throws Exception {
         authenticate("MANAGER");
         mvc.perform(post("/products")

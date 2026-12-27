@@ -1,86 +1,72 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/store :: head('Bán hàng')}"></head>
-<body>
+<body class="sales-counter">
 <header th:replace="~{fragments/store :: header('cart')}"></header>
-<main id="main" class="page">
-    <div class="page-heading">
+<main id="main" class="page sales-page" tabindex="-1">
+    <div class="sales-heading">
         <div>
-            <h1>Bán hàng</h1>
-            <p>Tìm kiếm và chọn sản phẩm đang kinh doanh để thêm vào giỏ hàng.</p>
+            <div class="sales-step">Bước 1 / 2</div>
+            <h1>Chọn sản phẩm</h1>
+            <p>Tìm theo tên hoặc mã để thêm hàng vào giỏ.</p>
         </div>
         <div class="actions">
-            <a class="button" th:href="@{/orders}">Lịch sử đơn hàng</a>
-            <a class="button button-primary" th:href="@{/cart/view}">
-                Giỏ hàng (<span th:text="${cartItemCount}">0</span>) ·
-                <span th:text="${#numbers.formatDecimal(cartTotal.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</span>
-            </a>
+            <a th:href="@{/orders}" class="button">Lịch sử đơn hàng</a>
+            <a th:href="@{/cart/view}" class="button button-primary sales-cart-link"
+               th:text="|Giỏ hàng (${cartItemCount})|">Giỏ hàng (0)</a>
         </div>
     </div>
 
     <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
     <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
 
-    <form class="toolbar" th:action="@{/cart}" method="get">
-        <div class="field">
-            <label for="q">Tìm sản phẩm đang kinh doanh</label>
-            <input id="q" name="q" th:value="${query}" placeholder="Nhập tên hoặc mã sản phẩm">
-        </div>
-        <button type="submit" class="button button-primary">Tìm kiếm</button>
-        <a class="button" th:if="${query != ''}" th:href="@{/cart}">Xóa tìm kiếm</a>
-    </form>
-
-    <section class="panel panel-table" aria-labelledby="catalog-title">
-        <div class="section-heading">
-            <div>
-                <h2 id="catalog-title">Danh sách sản phẩm có thể bán</h2>
-                <p>Chỉ hiển thị các mặt hàng đang kinh doanh.</p>
+    <div class="sales-layout">
+        <section class="sales-sheet" aria-labelledby="catalog-title">
+            <div class="sales-sheet-header">
+                <h2 id="catalog-title">Danh mục bán hàng</h2>
+                <form class="sales-search" th:action="@{/cart}" method="get" role="search">
+                    <label for="q">Tên hoặc mã sản phẩm</label>
+                    <div class="sales-search-controls">
+                        <input type="search" id="q" name="q" th:value="${query}" placeholder="Ví dụ: bút bi">
+                        <button class="button button-primary" type="submit">Tìm kiếm</button>
+                    </div>
+                    <a th:if="${query != ''}" th:href="@{/cart}">Xóa tìm kiếm</a>
+                </form>
             </div>
-            <a class="text-link" th:href="@{/inventory}">Xem kho hàng</a>
-        </div>
-        <div class="table-scroll">
-            <table>
-                <thead>
-                <tr>
-                    <th scope="col">Sản phẩm</th>
-                    <th scope="col">Thương hiệu</th>
-                    <th scope="col">Đơn vị</th>
-                    <th scope="col" class="num">Đơn giá</th>
-                    <th scope="col" class="num">Tồn kho</th>
-                    <th scope="col">Thêm vào giỏ</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr th:if="${#lists.isEmpty(products)}">
-                    <td colspan="6" class="empty">Không có sản phẩm đang kinh doanh nào phù hợp.</td>
-                </tr>
-                <tr th:each="entry : ${products}"
+            <p class="sales-empty" th:if="${#lists.isEmpty(products)}">Không tìm thấy sản phẩm đang bán. Thử tên hoặc mã khác.</p>
+            <ul class="sales-list" th:unless="${#lists.isEmpty(products)}">
+                <li class="sales-product" th:each="entry : ${products}"
                     th:with="stock=${stockByProductId[entry.product.id.toString()] != null ? stockByProductId[entry.product.id.toString()] : 0}">
-                    <td class="product-name">
-                        <span th:text="${entry.product.name}">Tên sản phẩm</span>
-                        <span class="product-code" th:title="${entry.product.id}"
-                              th:text="'Mã: ' + ${#strings.substring(entry.product.id.toString(), 0, 8)}"></span>
-                    </td>
-                    <td th:text="${entry.details != null ? entry.details.brand : '—'}">—</td>
-                    <td th:text="${entry.details != null ? entry.details.unit : '—'}">—</td>
-                    <td class="num" th:text="${#numbers.formatDecimal(entry.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</td>
-                    <td class="num">
-                        <span class="badge" th:if="${stock > 0}"
-                              th:text="${#numbers.formatDecimal(stock, 0, 'POINT', 0, 'COMMA')}">0</span>
-                        <span class="badge badge-out" th:unless="${stock > 0}">Hết hàng (0)</span>
-                    </td>
-                    <td>
-                        <form class="actions" th:action="@{/cart/items}" method="post">
-                            <input type="hidden" name="productId" th:value="${entry.product.id}">
-                            <input type="number" name="quantity" value="1" min="1" step="1" style="width: 78px;" required aria-label="Số lượng mua">
-                            <button type="submit" class="button button-small button-primary">Thêm</button>
-                        </form>
-                    </td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
+                    <div class="sales-product-name">
+                        <h3 th:text="${entry.product.name}">Tên sản phẩm</h3>
+                        <p class="product-code" th:title="${entry.product.id}"
+                           th:text="|Mã: ${#strings.substring(entry.product.id.toString(), 0, 8)}|">Mã sản phẩm</p>
+                        <p th:if="${entry.details != null}" th:text="|Hãng: ${entry.details.brand}|">Thương hiệu</p>
+                    </div>
+                    <div class="sales-product-price">
+                        <strong th:text="${#numbers.formatDecimal(entry.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</strong>
+                        <span th:if="${entry.details != null}" th:text="|/ ${entry.details.unit}|"></span>
+                        <div><span class="badge" th:if="${stock > 0}" th:text="|Còn ${stock}|">Còn 1</span>
+                        <span class="badge badge-out" th:unless="${stock > 0}">Hết hàng</span></div>
+                    </div>
+                    <form class="sales-quantity" th:if="${stock > 0}" th:action="@{/cart/items}" method="post">
+                        <input type="hidden" name="q" th:value="${query}">
+                        <input type="hidden" name="productId" th:value="${entry.product.id}">
+                        <input type="number" name="quantity" value="1" min="1" step="1" required th:attr="aria-label=|Số lượng mua: ${entry.product.name}|">
+                        <button type="submit" class="button">Thêm vào giỏ</button>
+                    </form>
+                </li>
+            </ul>
+        </section>
+        <aside class="sales-receipt" aria-labelledby="cart-summary">
+            <h2 id="cart-summary">Giỏ hàng</h2>
+            <dl class="sales-summary">
+                <div><dt>Số lượng sản phẩm</dt><dd th:text="${cartItemCount}">0</dd></div>
+                <div class="sales-total"><dt>Tạm tính</dt><dd th:text="${#numbers.formatDecimal(cartTotal.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</dd></div>
+            </dl>
+            <a class="button button-primary" th:href="@{/cart/view}">Xem giỏ hàng</a>
+        </aside>
+    </div>
 </main>
 <footer th:replace="~{fragments/store :: footer}"></footer>
 </body>
