@@ -37,6 +37,10 @@ public class ProductDetails {
         this.unit = unit;
     }
 
+    public void reactivate() {
+        this.active = true;
+    }
+
     public void discontinue() {
         this.active = false;
     }

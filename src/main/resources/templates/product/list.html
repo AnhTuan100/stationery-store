@@ -62,6 +62,10 @@
                             <a class="button button-small button-danger" th:if="${entry.details.active}"
                                th:href="@{/products/{id}/discontinue(id=${entry.product.id})}"
                                th:attr="aria-label=|Ngừng bán ${entry.product.name}|">Ngừng bán</a>
+                            <form th:unless="${entry.details.active}"
+                                  th:action="@{/products/{id}/reactivate(id=${entry.product.id})}" method="post">
+                                <button class="button button-small" type="submit">Mở bán lại</button>
+                            </form>
                         </div>
                     </td>
                 </tr>

@@ -115,6 +115,14 @@ public class ProductService {
         detailsRepository.save(view.details());
     }
 
+    @Transactional
+    public void reactivate(ProductIdentifier id) {
+        productStockLock.lockProduct(id);
+        ProductDetails details = get(id).details();
+        details.reactivate();
+        detailsRepository.save(details);
+    }
+
     private ProductDetails detailsFor(Product product) {
         // Products created before this feature have no stationery-specific row yet.
         return detailsRepository.findById(product.getId().toString())
