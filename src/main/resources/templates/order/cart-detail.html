@@ -8,7 +8,7 @@
     <div class="page-heading">
         <div>
             <h1>Giỏ hàng &amp; thanh toán</h1>
-            <p>Kiểm tra số lượng sản phẩm, tổng tiền phía máy chủ và xác nhận thanh toán mô phỏng.</p>
+            <p>Điều chỉnh số lượng và chọn phương thức thanh toán.</p>
         </div>
         <div class="actions">
             <a class="button" th:href="@{/cart}">← Tiếp tục chọn sản phẩm</a>
@@ -16,14 +16,15 @@
     </div>
 
     <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
-    <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+    <div class="notice notice-error" role="alert" th:if="${errorMessage != null and quantityErrorItemId == null}" th:text="${errorMessage}"></div>
 
-    <section class="panel panel-table" aria-labelledby="cart-title">
+    <section id="cart-panel" class="panel panel-table" aria-labelledby="cart-title">
         <div class="section-heading">
             <div>
                 <h2 id="cart-title">Sản phẩm trong giỏ (<span th:text="${cartItemCount}">0</span>)</h2>
-                <p>Thành tiền và tổng cộng được tính toán trực tiếp ở phía máy chủ.</p>
+                <p>Thành tiền được cập nhật khi bạn thay đổi số lượng.</p>
             </div>
+            <span id="cart-update-status" class="muted" role="status" aria-live="polite"></span>
         </div>
         <div class="table-scroll">
             <table>
@@ -42,14 +43,17 @@
                         Giỏ hàng đang trống. <a th:href="@{/cart}">Quay lại trang Bán hàng</a> để thêm sản phẩm.
                     </td>
                 </tr>
-                <tr th:each="item : ${cartItems}">
+                <tr th:each="item : ${cartItems}" th:attr="data-product-id=${item.product.id}">
                     <td class="product-name" th:text="${item.product.name}">Tên sản phẩm</td>
                     <td class="num" th:text="${#numbers.formatDecimal(item.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</td>
                     <td>
-                        <form class="actions" th:action="@{/cart/items/{id}/update(id=${item.id})}" method="post">
+                        <form class="cart-quantity-form" th:action="@{/cart/items/{id}/update(id=${item.id})}" method="post" novalidate>
                             <input type="number" name="quantity" min="1" step="1" style="width: 86px;"
-                                   th:value="${item.quantity.amount.longValue()}" required aria-label="Số lượng">
-                            <button type="submit" class="button button-small">Cập nhật</button>
+                                   th:value="${item.quantity.amount.longValue()}" required aria-label="Số lượng"
+                                   th:attr="data-saved-quantity=${item.quantity.amount.longValue()},aria-describedby=|quantity-error-${item.id}|,aria-invalid=${quantityErrorItemId == item.id}">
+                            <p class="field-error" role="alert" th:id="|quantity-error-${item.id}|"
+                               th:text="${quantityErrorItemId == item.id ? errorMessage : ''}"></p>
+                            <noscript><button type="submit" class="button button-small">Cập nhật</button></noscript>
                         </form>
                     </td>
                     <td class="num" th:text="${#numbers.formatDecimal(item.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</td>
@@ -81,5 +85,6 @@
     </section>
 </main>
 <footer th:replace="~{fragments/store :: footer}"></footer>
+<script th:src="@{/js/cart-quantity.js}" defer></script>
 </body>
 </html>
