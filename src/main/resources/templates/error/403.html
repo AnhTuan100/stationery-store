@@ -1,8 +1,20 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/store :: head('Không có quyền truy cập')}"></head>
-<body>
+<body class="sales-counter">
 <header th:replace="~{fragments/store :: header('')}"></header>
-<main id="main" class="page error-page"><section class="panel"><h1>Bạn không có quyền thực hiện thao tác này</h1><p class="muted">Chức năng này dành cho quản lý cửa hàng. Bạn vẫn có thể xem sản phẩm và tồn kho.</p><a class="button button-primary" th:href="@{/inventory}">Về kho hàng</a></section></main>
+<main id="main" class="page sales-page recovery-page" tabindex="-1">
+    <section class="sales-sheet recovery-sheet" aria-labelledby="error-title">
+        <p class="recovery-code">Lỗi 403</p>
+        <div class="sales-heading">
+            <div>
+                <h1 id="error-title">Bạn không có quyền truy cập</h1>
+                <p>Tài khoản hiện tại không có quyền xem nội dung này hoặc thực hiện thao tác vừa chọn.</p>
+            </div>
+        </div>
+        <a class="button button-primary" th:href="@{/dashboard}">Về tổng quan</a>
+    </section>
+</main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
 </body>
 </html>

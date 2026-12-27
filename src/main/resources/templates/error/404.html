@@ -1,8 +1,20 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/store :: head('Không tìm thấy trang')}"></head>
-<body>
+<body class="sales-counter">
 <header th:replace="~{fragments/store :: header('')}"></header>
-<main id="main" class="page error-page"><section class="panel"><h1>Không tìm thấy trang</h1><p class="muted">Đường dẫn không tồn tại hoặc nội dung đã thay đổi.</p><a class="button button-primary" th:href="@{/inventory}">Về kho hàng</a></section></main>
+<main id="main" class="page sales-page recovery-page" tabindex="-1">
+    <section class="sales-sheet recovery-sheet" aria-labelledby="error-title">
+        <p class="recovery-code">Lỗi 404</p>
+        <div class="sales-heading">
+            <div>
+                <h1 id="error-title">Không tìm thấy trang</h1>
+                <p>Đường dẫn có thể đã thay đổi. Bạn có thể quay về tổng quan để mở lại mục cần tìm.</p>
+            </div>
+        </div>
+        <a class="button button-primary" th:href="@{/dashboard}">Về tổng quan</a>
+    </section>
+</main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
 </body>
 </html>

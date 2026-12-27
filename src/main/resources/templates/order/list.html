@@ -1,54 +1,55 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/store :: head('Lịch sử đơn hàng')}"></head>
-<body>
+<body class="sales-counter">
 <header th:replace="~{fragments/store :: header('orders')}"></header>
-<main id="main" class="page">
-    <div class="page-heading">
+<main id="main" class="page sales-page" tabindex="-1">
+    <div class="sales-heading">
         <div>
             <h1>Lịch sử đơn hàng</h1>
-            <p th:if="${isManager}">Vai trò Quản lý: hiển thị toàn bộ đơn hàng đã hoàn tất của cửa hàng.</p>
-            <p th:unless="${isManager}">Vai trò Nhân viên bán hàng: chỉ hiển thị các đơn hàng do bạn tạo.</p>
+            <p th:if="${isManager}">Tất cả đơn hàng đã hoàn tất của cửa hàng.</p>
+            <p th:unless="${isManager}">Các đơn hàng đã hoàn tất do bạn tạo.</p>
         </div>
         <div class="actions">
             <a th:if="${canSell}" class="button button-primary" th:href="@{/cart}">Bán hàng mới</a>
         </div>
     </div>
 
-    <section class="panel panel-table" aria-label="Danh sách đơn hàng">
-        <div class="table-scroll">
+    <section class="sales-sheet store-ledger order-ledger" aria-labelledby="orders-title">
+        <div class="sales-sheet-header"><h2 id="orders-title">Đơn đã hoàn tất</h2></div>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="orders-title">
             <table>
                 <thead>
                 <tr>
-                    <th scope="col">Mã đơn hàng</th>
-                    <th scope="col">Thời gian</th>
-                    <th scope="col">Nhân viên bán</th>
+                    <th scope="col">Đơn hàng</th>
                     <th scope="col">Thanh toán</th>
-                    <th scope="col">Trạng thái</th>
                     <th scope="col" class="num">Tổng tiền</th>
-                    <th scope="col">Chi tiết</th>
                 </tr>
                 </thead>
                 <tbody>
                 <tr th:if="${#lists.isEmpty(orders)}">
-                    <td colspan="7" class="empty">Chưa có đơn hàng nào.</td>
+                    <td colspan="3" class="empty">Chưa có đơn hàng hoàn tất để tra cứu.</td>
                 </tr>
                 <tr th:each="order : ${orders}">
-                    <td class="order-link" th:title="${order.id}"
-                        th:text="${#strings.substring(order.id.toString(), 0, 8)}">id</td>
-                    <td class="date-cell"
-                        th:text="${order.dateCreated != null ? #temporals.format(order.dateCreated, 'dd/MM/yyyy HH:mm') : '—'}">—</td>
-                    <td th:text="${cashierNames[order.id.toString()]}">staff</td>
-                    <td th:text="${paymentLabels[order.id.toString()]}">Tiền mặt</td>
-                    <td><span class="badge" th:text="${statusLabels[order.id.toString()]}">Hoàn tất</span></td>
-                    <td class="num" th:text="${#numbers.formatDecimal(order.total.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</td>
-                    <td><a class="button button-small" th:href="@{/orders/{id}(id=${order.id})}">Xem</a></td>
+                    <th scope="row">
+                        <a class="order-link ledger-order-link" th:href="@{/orders/{id}(id=${order.id})}"
+                           th:title="${order.id}" th:with="shortId=${#strings.substring(order.id.toString(), 0, 8)}"
+                           th:text="|Đơn ${shortId}|" th:attr="aria-label=|Xem chi tiết đơn ${shortId}|">Đơn hàng</a>
+                        <span class="ledger-meta"
+                              th:text="${order.dateCreated != null ? #temporals.format(order.dateCreated, 'dd/MM/yyyy HH:mm') : '—'}">—</span>
+                        <span class="ledger-meta" th:text="|Nhân viên: ${cashierNames[order.id.toString()]}|">Nhân viên bán</span>
+                    </th>
+                    <td>
+                        <span th:text="${paymentLabels[order.id.toString()]}">Tiền mặt</span>
+                        <span class="ledger-meta" th:text="${statusLabels[order.id.toString()]}">Hoàn tất</span>
+                    </td>
+                    <td class="num"><strong th:text="${#numbers.formatDecimal(order.total.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</strong></td>
                 </tr>
                 </tbody>
             </table>
         </div>
     </section>
-    <nav class="actions" aria-label="Phân trang đơn hàng" th:if="${orderPage.hasPrevious() or orderPage.hasNext()}">
+    <nav class="actions ledger-pagination" aria-label="Phân trang đơn hàng" th:if="${orderPage.hasPrevious() or orderPage.hasNext()}">
         <a class="button" th:if="${orderPage.hasPrevious()}"
            th:href="@{/orders(page=${orderPage.number - 1})}">Trang trước</a>
         <span th:text="|Trang ${orderPage.number + 1}|">Trang 1</span>

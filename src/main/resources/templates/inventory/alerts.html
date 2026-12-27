@@ -1,16 +1,45 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/store :: head('Cảnh báo tồn kho')}"></head>
-<body>
+<body class="sales-counter">
 <header th:replace="~{fragments/store :: header('inventory')}"></header>
-<main id="main" class="page">
-    <div class="page-heading"><div><h1>Cảnh báo tồn kho</h1><p th:text="'Cảnh báo khi còn dưới ' + ${stockAlerts.threshold} + ' đơn vị. Không tính sản phẩm ngừng bán.'"></p></div><a class="button" th:href="@{/inventory}">Về kho hàng</a></div>
-    <div class="inventory-summary alert-summary"><span><strong th:text="${stockAlerts.lowStockCount}">0</strong> sắp hết hàng</span><span><strong th:text="${stockAlerts.outOfStockCount}">0</strong> hết hàng</span></div>
-    <section class="panel panel-table" aria-label="Sản phẩm cần bổ sung"><div class="table-scroll"><table>
-        <thead><tr><th scope="col">Sản phẩm</th><th scope="col" class="num">Tồn hiện tại</th><th scope="col" class="num">Ngưỡng cảnh báo</th><th scope="col">Trạng thái</th></tr></thead>
-        <tbody><tr th:if="${#lists.isEmpty(stockAlerts.items)}"><td colspan="4" class="empty">Không có sản phẩm cần cảnh báo.</td></tr>
-        <tr th:each="item : ${stockAlerts.items}"><td class="product-name" th:text="${item.name}"></td><td class="num" th:text="${item.quantity}"></td><td class="num" th:text="${stockAlerts.threshold}"></td><td><span class="badge" th:classappend="${item.quantity > 0 ? 'badge-low' : 'badge-out'}" th:text="${item.quantity > 0 ? 'Sắp hết hàng' : 'Hết hàng'}"></span></td></tr></tbody>
-    </table></div></section>
+<main id="main" class="page sales-page" tabindex="-1">
+    <div class="sales-heading">
+        <div>
+            <h1>Cảnh báo tồn kho</h1>
+            <p th:text="|Sản phẩm đang bán có tồn dưới ${stockAlerts.threshold} đơn vị.|"></p>
+        </div>
+        <a class="button" th:href="@{/inventory}">Về kho hàng</a>
+    </div>
+    <dl class="ledger-stock-summary ledger-summary-two" aria-label="Tóm tắt cảnh báo">
+        <div><dt>Sắp hết hàng</dt><dd th:text="${stockAlerts.lowStockCount}">0</dd></div>
+        <div><dt>Hết hàng</dt><dd th:text="${stockAlerts.outOfStockCount}">0</dd></div>
+    </dl>
+    <section class="sales-sheet store-ledger" aria-labelledby="alerts-title">
+        <div class="sales-sheet-header"><h2 id="alerts-title">Sản phẩm cần bổ sung</h2></div>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="alerts-title">
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">Sản phẩm</th>
+                    <th scope="col" class="num">Tồn hiện tại</th>
+                    <th scope="col">Trạng thái</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(stockAlerts.items)}">
+                    <td colspan="3" class="empty">Không có sản phẩm cần cảnh báo.</td>
+                </tr>
+                <tr th:each="item : ${stockAlerts.items}">
+                    <th scope="row" th:text="${item.name}">Tên sản phẩm</th>
+                    <td class="num" th:text="${item.quantity}">0</td>
+                    <td><span class="badge" th:classappend="${item.quantity > 0 ? 'badge-low' : 'badge-out'}"
+                              th:text="${item.quantity > 0 ? 'Sắp hết hàng' : 'Hết hàng'}"></span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
 </main>
 <footer th:replace="~{fragments/store :: footer}"></footer>
 </body>

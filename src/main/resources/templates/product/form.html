@@ -1,13 +1,17 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/store :: head(${formTitle})}"></head>
-<body>
+<body class="sales-counter">
 <header th:replace="~{fragments/store :: header('products')}"></header>
-<main id="main" class="page form-page">
-    <div class="breadcrumb"><a th:href="@{/products}">Danh mục sản phẩm</a> / <span th:text="${formTitle}"></span></div>
-    <div class="page-heading"><div><h1 th:text="${formTitle}">Thông tin sản phẩm</h1><p>Giá bán được tính bằng đồng Việt Nam.</p></div></div>
-    <section class="panel">
-        <form th:action="${formAction}" th:object="${productForm}" method="post" novalidate>
+<main id="main" class="page sales-page form-page" tabindex="-1">
+    <div class="sales-heading">
+        <div>
+            <h1 th:text="${formTitle}">Thông tin sản phẩm</h1>
+            <p>Giá bán là số nguyên dương, tính bằng đồng Việt Nam.</p>
+        </div>
+    </div>
+    <section class="sales-sheet product-form-sheet" aria-label="Thông tin sản phẩm">
+        <form th:action="@{${formAction}}" th:object="${productForm}" method="post" novalidate>
             <p class="notice notice-error" role="alert" th:if="${#fields.hasAnyErrors()}">
                 Vui lòng kiểm tra các trường được đánh dấu bên dưới.
             </p>
@@ -38,7 +42,10 @@
                     <p class="field-error" id="brand-error" th:text="${#fields.hasErrors('brand') ? #fields.errors('brand')[0] : ''}"></p>
                 </div>
             </div>
-            <div class="form-actions"><button class="button button-primary" type="submit">Lưu sản phẩm</button><a class="button" th:href="@{/products}">Hủy</a></div>
+            <div class="form-actions">
+                <button class="button button-primary" type="submit">Lưu sản phẩm</button>
+                <a class="button" th:href="@{/products}">Hủy</a>
+            </div>
         </form>
     </section>
 </main>

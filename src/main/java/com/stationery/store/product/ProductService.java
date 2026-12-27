@@ -95,6 +95,7 @@ public class ProductService {
     @Transactional
     public void update(ProductIdentifier id, ProductForm form) {
         validate(form);
+        productStockLock.lockProduct(id);
         ProductView view = get(id);
         Product product = view.product();
         product.setName(form.getName().strip());

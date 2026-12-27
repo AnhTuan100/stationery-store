@@ -12,6 +12,7 @@ import com.stationery.store.StationeryStoreApplication;
 import com.stationery.store.inventory.InsufficientStockException;
 import com.stationery.store.inventory.InventoryService;
 import com.stationery.store.product.ProductService;
+import com.stationery.store.product.ProductForm;
 import java.sql.DriverManager;
 import java.util.List;
 import java.util.UUID;
@@ -300,6 +301,69 @@ class OrderPostgresIntegrationTest {
     }
 
     @Test
+    void editingAProductWaitsForDiscontinuationAndPreservesItsStatus() throws Exception {
+        Product product = createProduct(2, 5_000);
+        var form = new ProductForm();
+        form.setName("Updated pen");
+        form.setPrice(java.math.BigDecimal.valueOf(6000));
+        form.setBrand("Brand");
+        form.setCategory("Pens");
+        form.setUnit("Pen");
+
+        var editingStarted = new CountDownLatch(1);
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            transaction().executeWithoutResult(status -> {
+                productService.discontinue(product.getId());
+                var edit = executor.submit(() -> {
+                    editingStarted.countDown();
+                    productService.update(product.getId(), form);
+                });
+                assertThatThrownBy(() -> {
+                    assertThat(editingStarted.await(5, TimeUnit.SECONDS)).isTrue();
+                    edit.get(500, TimeUnit.MILLISECONDS);
+                }).isInstanceOf(TimeoutException.class);
+            });
+            executor.shutdown();
+            assertThat(executor.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
+        }
+        var updated = productService.get(product.getId());
+        assertThat(updated.product().getName()).isEqualTo("Updated pen");
+        assertThat(updated.details().isActive()).isFalse();
+    }
+
+    @Test
+    void changedPriceRequiresConfirmationBeforeSavingOrderOrDeductingStock() {
+        Product product = createProduct(3, 5000);
+        UserAccount staff = createUser("STAFF");
+        var cart = new Cart();
+        cart.addOrUpdateItem(product, Quantity.of(2));
+        transaction().executeWithoutResult(status ->
+                catalog.findById(product.getId()).orElseThrow().setPrice(Money.of(6000, "VND")));
+
+        assertThatThrownBy(() -> orderService.checkout(cart, staff, CashPaymentStrategy.CODE))
+                .isInstanceOf(CartPriceChangedException.class);
+        assertThat(cart.iterator().next().getPrice()).isEqualTo(Money.of(12000, "VND"));
+        assertThat(orderService.findOrdersFor(staff, 0).getContent()).isEmpty();
+        assertThat(stockOf(product)).isEqualTo(3);
+
+        var order = orderService.checkout(cart, staff, CashPaymentStrategy.CODE);
+        assertThat(order.getTotal()).isEqualTo(Money.of(12000, "VND"));
+        assertThat(stockOf(product)).isEqualTo(1);
+    }
+
+    @Test
+    void unfinishedOrderDetailsAreUnavailableToOwnerAndManager() {
+        UserAccount staff = createUser("STAFF");
+        UserAccount manager = createUser("MANAGER");
+        var order = orderManagement.save(new Order(staff.getId(), org.salespointframework.payment.Cash.CASH));
+
+        assertThatThrownBy(() -> orderService.getOrderFor(order.getId(), staff))
+                .isInstanceOf(OrderNotFoundException.class);
+        assertThatThrownBy(() -> orderService.getOrderFor(order.getId(), manager))
+                .isInstanceOf(OrderNotFoundException.class);
+    }
+
+    @Test
     void orderHistoryPaginatesWithinTheCashiersOwnOrders() {
         Product pen = createProduct(25, 5_000);
         UserAccount owner = createUser("STAFF");
@@ -427,11 +491,24 @@ class OrderPostgresIntegrationTest {
     void onlyStaffCanAccessSalesWhileManagerCanStillViewOrders() throws Exception {
         var manager = login("MANAGER");
         var staff = login("STAFF");
+        var managerDashboard = mvc.perform(get("/dashboard").session(manager))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(managerDashboard).contains("sales-page").doesNotContain("href=\"/cart\"");
+        var staffDashboard = mvc.perform(get("/dashboard").session(staff))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(staffDashboard).contains("sales-page", "href=\"/cart\"");
         mvc.perform(get("/cart").session(staff)).andExpect(status().isOk());
         mvc.perform(get("/cart").session(manager)).andExpect(status().isForbidden());
         mvc.perform(get("/cart/view").session(manager)).andExpect(status().isForbidden());
         var history = mvc.perform(get("/orders").session(manager)).andExpect(status().isOk()).andReturn();
         assertThat(history.getResponse().getContentAsString()).doesNotContain("href=\"/cart\"");
+        Product product = createProduct(2, 5_000);
+        var cart = new Cart();
+        cart.addOrUpdateItem(product, Quantity.of(1));
+        var completed = orderService.checkout(cart, createUser("STAFF"), CashPaymentStrategy.CODE);
+        var detail = mvc.perform(get("/orders/" + completed.getId()).session(manager))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(detail).contains("sales-page").doesNotContain("href=\"/cart\"");
         for (String path : List.of("/cart/items", "/cart/items/sample/update",
                 "/cart/items/sample/remove", "/cart/checkout")) {
             mvc.perform(post(path).session(manager).param("_csrf", csrf(history)))

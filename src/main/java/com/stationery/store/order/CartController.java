@@ -101,10 +101,14 @@ public class CartController {
     @PostMapping("/items")
     @PreAuthorize("hasRole('STAFF')")
     public String addItem(
+            @RequestParam(defaultValue = "") String q,
             @RequestParam(name = "productId", required = false) String productId,
             @RequestParam(name = "quantity", required = false) String quantityRaw,
             @ModelAttribute("cart") Cart cart,
             RedirectAttributes redirectAttributes) {
+        if (!q.isBlank()) {
+            redirectAttributes.addAttribute("q", q);
+        }
         if (productId == null || productId.isBlank()) {
             redirectAttributes.addFlashAttribute("errorMessage", "Vui lòng chọn sản phẩm.");
             return "redirect:/cart";
@@ -186,7 +190,7 @@ public class CartController {
                             ex.getRequestedQuantity(),
                             ex.getAvailableQuantity()));
         } catch (EmptyCartException | ProductDiscontinuedException | ProductNotFoundException
-                 | InvalidQuantityException | PaymentFailedException ex) {
+                 | InvalidQuantityException | PaymentFailedException | CartPriceChangedException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         } catch (OrderCompletionFailure ex) {
             redirectAttributes.addFlashAttribute(
