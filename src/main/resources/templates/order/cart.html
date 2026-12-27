@@ -7,7 +7,7 @@
     <div class="sales-heading">
         <div>
             <div class="sales-step">Bước 1 / 2</div>
-            <h1>Chọn sản phẩm</h1>
+            <h1>Bán hàng tại quầy</h1>
             <p>Tìm theo tên hoặc mã để thêm hàng vào giỏ.</p>
         </div>
         <div class="actions">
@@ -23,22 +23,24 @@
     <div class="sales-layout">
         <section class="sales-sheet" aria-labelledby="catalog-title">
             <div class="sales-sheet-header">
-                <h2 id="catalog-title">Danh mục bán hàng</h2>
-                <form class="sales-search" th:action="@{/cart}" method="get" role="search">
+                <h2 id="catalog-title">Chọn sản phẩm bán hàng</h2>
+                <form class="sales-search" th:action="@{/cart}" method="get" role="search" data-live-search="sales-products">
                     <label for="q">Tên hoặc mã sản phẩm</label>
                     <div class="sales-search-controls">
-                        <input type="search" id="q" name="q" th:value="${query}" placeholder="Ví dụ: bút bi">
+                        <input type="search" id="q" name="q" th:value="${query}" placeholder="Ví dụ: bút bi" autocomplete="off" aria-controls="sales-products">
                         <button class="button button-primary" type="submit">Tìm kiếm</button>
                     </div>
-                    <a th:if="${query != ''}" th:href="@{/cart}">Xóa tìm kiếm</a>
+                    <a data-search-clear th:hidden="${query == ''}" th:href="@{/cart}">Xóa tìm kiếm</a>
+                    <span class="search-status muted" role="status" aria-live="polite"></span>
                 </form>
             </div>
+            <div id="sales-products">
             <p class="sales-empty" th:if="${#lists.isEmpty(products)}">Không tìm thấy sản phẩm đang bán. Thử tên hoặc mã khác.</p>
             <ul class="sales-list" th:unless="${#lists.isEmpty(products)}">
                 <li class="sales-product" th:each="entry : ${products}"
                     th:with="stock=${stockByProductId[entry.product.id.toString()] != null ? stockByProductId[entry.product.id.toString()] : 0}">
                     <div class="sales-product-name">
-                        <h3 th:text="${entry.product.name}">Tên sản phẩm</h3>
+                        <h3><a th:href="@{/products/{id}(id=${entry.product.id})}" th:text="${entry.product.name}">Tên sản phẩm</a></h3>
                         <p class="product-code" th:title="${entry.product.id}"
                            th:text="|Mã: ${#strings.substring(entry.product.id.toString(), 0, 8)}|">Mã sản phẩm</p>
                         <p th:if="${entry.details != null}" th:text="|Hãng: ${entry.details.brand}|">Thương hiệu</p>
@@ -57,6 +59,7 @@
                     </form>
                 </li>
             </ul>
+            </div>
         </section>
         <aside class="sales-receipt" aria-labelledby="cart-summary">
             <h2 id="cart-summary">Giỏ hàng</h2>
@@ -69,5 +72,6 @@
     </div>
 </main>
 <footer th:replace="~{fragments/store :: footer}"></footer>
+<script th:src="@{/js/live-search.js}" defer></script>
 </body>
 </html>
