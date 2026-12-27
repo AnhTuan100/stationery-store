@@ -71,6 +71,7 @@
                     </td>
                     <td>
                         <form class="actions" th:action="@{/cart/items}" method="post">
+                            <input type="hidden" name="q" th:value="${query}">
                             <input type="hidden" name="productId" th:value="${entry.product.id}">
                             <input type="number" name="quantity" value="1" min="1" step="1" style="width: 78px;" required aria-label="Số lượng mua">
                             <button type="submit" class="button button-small button-primary">Thêm</button>
