@@ -551,6 +551,57 @@ class OrderPostgresIntegrationTest {
         assertThat(orderService.getOrderFor(order.getId(), cashier).getTotal()).isEqualTo(Money.of(5000, "VND"));
     }
 
+    @Test
+    void repeatedProductCreationWritesOnceButSeparateFormsAllowIdenticalProducts() throws Exception {
+        var manager = login("MANAGER");
+        String name = "TEST-BUG02-" + UUID.randomUUID();
+        var firstForm = mvc.perform(get("/products/new").session(manager)).andExpect(status().isOk()).andReturn();
+        var secondForm = mvc.perform(get("/products/new").session(manager)).andExpect(status().isOk()).andReturn();
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var start = new CountDownLatch(1);
+            var first = executor.submit(() -> {
+                start.await();
+                submitNewProduct(manager, firstForm, name);
+                return null;
+            });
+            var retry = executor.submit(() -> {
+                start.await();
+                submitNewProduct(manager, firstForm, name);
+                return null;
+            });
+            start.countDown();
+            first.get(20, TimeUnit.SECONDS);
+            retry.get(20, TimeUnit.SECONDS);
+        }
+
+        var products = productService.searchPage(name, 0).getContent();
+        assertThat(products).hasSize(1);
+        var firstProductId = products.getFirst().product().getId();
+        assertThat(inventoryService.findByProductId(firstProductId)).isPresent();
+
+        submitNewProduct(manager, firstForm, name);
+        assertThat(productService.searchPage(name, 0).getContent()).hasSize(1);
+
+        submitNewProduct(manager, secondForm, name);
+        var afterSecondForm = productService.searchPage(name, 0).getContent();
+        assertThat(afterSecondForm).hasSize(2)
+                .allSatisfy(view -> assertThat(inventoryService.findByProductId(view.product().getId())).isPresent())
+                .extracting(view -> view.product().getId()).doesNotHaveDuplicates();
+    }
+
+    private void submitNewProduct(MockHttpSession manager, MvcResult page, String name) throws Exception {
+        var token = Pattern.compile("name=\"creationToken\"[^>]*value=\"([^\"]+)\"")
+                .matcher(page.getResponse().getContentAsString());
+        assertThat(token.find()).isTrue();
+        mvc.perform(post("/products").session(manager)
+                        .param("creationToken", token.group(1))
+                        .param("_csrf", csrf(page))
+                        .param("name", name).param("price", "5000")
+                        .param("category", "Bút").param("brand", "Thiên Long").param("unit", "cây"))
+                .andExpect(status().is3xxRedirection());
+    }
+
     private MockHttpSession login(String role) throws Exception {
         String username = "test-nhu-http-" + UUID.randomUUID();
         String password = UUID.randomUUID().toString();
