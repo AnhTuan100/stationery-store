@@ -91,6 +91,35 @@ class ProductControllerTest {
     }
 
     @Test
+    void staffCanReadProductDetailsWithoutSalesOrManagementForms() throws Exception {
+        Product pen = new Product("Bút bi Thiên Long", Money.of(5000, "VND"));
+        when(products.get(pen.getId())).thenReturn(new ProductView(pen, new ProductDetails(pen.getId(), "Thiên Long", "cây")));
+        mvc.perform(get("/products/" + pen.getId()))
+                .andExpect(status().isOk()).andExpect(view().name("product/detail"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Thiên Long")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(pen.getId().toString())))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("/cart/items"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Sửa thông tin"))));
+    }
+
+    @Test
+    void managerCanReadProductDetailsAndOpenEditLink() throws Exception {
+        authenticate("MANAGER");
+        Product pen = new Product("Bút bi", Money.of(5000, "VND"));
+        when(products.get(pen.getId())).thenReturn(new ProductView(pen, new ProductDetails(pen.getId(), "Thiên Long", "cây")));
+        mvc.perform(get("/products/" + pen.getId())).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/products/" + pen.getId() + "/edit")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("/cart/items"))));
+    }
+
+    @Test
+    void missingProductDetailsReturnNotFound() throws Exception {
+        when(products.get(org.salespointframework.catalog.Product.ProductIdentifier.of("missing")))
+                .thenThrow(new ProductNotFoundException());
+        mvc.perform(get("/products/missing")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void rejectsInvalidPriceOnProductForm() throws Exception {
         authenticate("MANAGER");
         mvc.perform(post("/products")
@@ -149,7 +178,9 @@ class ProductControllerTest {
                         ModelAndViewContainer mavContainer, NativeWebRequest webRequest,
                         WebDataBinderFactory binderFactory) {
                     UserAccount staff = mock(UserAccount.class);
-                    when(staff.hasRole(Role.of("MANAGER"))).thenReturn(false);
+                    boolean manager = SecurityContextHolder.getContext().getAuthentication().getAuthorities()
+                            .stream().anyMatch(authority -> authority.getAuthority().equals("ROLE_MANAGER"));
+                    when(staff.hasRole(Role.of("MANAGER"))).thenReturn(manager);
                     return Optional.of(staff);
                 }
             });

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/store :: head('Thông tin sản phẩm')}"></head>
+<body class="sales-counter">
+<header th:replace="~{fragments/store :: header('products')}"></header>
+<main id="main" class="page sales-page" tabindex="-1">
+    <div class="breadcrumb"><a th:href="@{/products}">Sản phẩm</a> / Thông tin sản phẩm</div>
+    <div class="sales-heading">
+        <div><h1 th:text="${entry.product.name}">Thông tin sản phẩm</h1><p>Thông tin và giá bán hiện tại.</p></div>
+        <div class="actions">
+            <a class="button" th:href="@{/products}">Về danh mục</a>
+            <a class="button button-primary" th:if="${canManage}"
+               th:href="@{/products/{id}/edit(id=${entry.product.id})}">Sửa thông tin</a>
+        </div>
+    </div>
+    <section class="sales-sheet product-information" aria-labelledby="product-information-title">
+        <div class="sales-sheet-header"><h2 id="product-information-title">Thông tin sản phẩm</h2></div>
+        <dl class="product-attributes">
+            <div><dt>Mã sản phẩm</dt><dd th:text="${entry.product.id}"></dd></div>
+            <div><dt>Danh mục</dt><dd th:text="${entry.product.categories.stream().findFirst().orElse('Chưa cập nhật')}"></dd></div>
+            <div><dt>Thương hiệu</dt><dd th:text="${entry.details.brand}"></dd></div>
+            <div><dt>Đơn vị tính</dt><dd th:text="${entry.details.unit}"></dd></div>
+            <div><dt>Giá bán</dt><dd th:text="${#numbers.formatDecimal(entry.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'"></dd></div>
+            <div><dt>Trạng thái</dt><dd><span class="badge" th:classappend="${entry.details.active ? 'ledger-badge-active' : 'badge-out'}"
+                  th:text="${entry.details.active ? 'Đang kinh doanh' : 'Ngừng kinh doanh'}"></span></dd></div>
+        </dl>
+    </section>
+</main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
+</body>
+</html>

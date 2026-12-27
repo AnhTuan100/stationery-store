@@ -1228,3 +1228,12 @@ tbody tr:hover{
         text-align:center
     }
 }
+
+/* Product information and progressive search. */
+.search-status{display:block;min-height:1.5em;font-size:13px;margin-top:6px}
+[data-search-clear][hidden]{display:none}
+.product-attributes{margin:0;padding:8px 24px 24px}
+.product-attributes>div{display:grid;grid-template-columns:minmax(120px,180px) 1fr;gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.product-attributes dt{color:var(--muted)}
+.product-attributes dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:600px){.product-attributes>div{grid-template-columns:1fr;gap:6px}}
