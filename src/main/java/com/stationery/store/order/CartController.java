@@ -30,7 +30,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.SessionAttributes;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.stream.Collectors;
 /**
  * Thin MVC controller managing the session-scoped Salespoint {@link Cart}
  * and simulated checkout flow (FR-07, FR-08, FR-09, FR-10, FR-11).
@@ -98,6 +100,7 @@ public class CartController {
 
     /**
      * Renders the dedicated shopping cart & simulated checkout page (FR-07, FR-08, FR-09).
+     * Re-reads current product sale status from the server so recently discontinued items are flagged.
      */
     @GetMapping("/view")
     @PreAuthorize("hasRole('STAFF')")
@@ -105,10 +108,32 @@ public class CartController {
             @ModelAttribute("cart") Cart cart,
             @ModelAttribute("cartCheckoutState") CartCheckoutState checkoutState,
             Model model) {
+        Set<String> cartProductIds;
+        synchronized (checkoutState) {
+            cartProductIds = cart.stream()
+                    .map(item -> item.getProduct().getId().toString())
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+        }
+        Set<String> discontinuedProductIds = findDiscontinuedProductIds(cartProductIds);
         synchronized (checkoutState) {
             populateCartSummary(cart, checkoutState, model);
         }
+        model.addAttribute("discontinuedProductIds", discontinuedProductIds);
+        model.addAttribute("hasDiscontinuedItems", !discontinuedProductIds.isEmpty());
         return "order/cart-detail";
+    }
+
+    private Set<String> findDiscontinuedProductIds(Set<String> cartProductIds) {
+        if (cartProductIds.isEmpty()) {
+            return Set.of();
+        }
+        Set<String> activeProductIds = productService.search("").stream()
+                .filter(view -> view.details() == null || view.details().isActive())
+                .map(view -> view.product().getId().toString())
+                .collect(Collectors.toSet());
+        return cartProductIds.stream()
+                .filter(productId -> !activeProductIds.contains(productId))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     /**
@@ -174,7 +199,15 @@ public class CartController {
                                 "Không đủ tồn kho: yêu cầu %d nhưng chỉ còn %d.",
                                 ex.getRequestedQuantity(),
                                 ex.getAvailableQuantity()));
-            } catch (ProductDiscontinuedException | ProductNotFoundException | IllegalArgumentException ex) {
+                if (cart.getItem(cartItemId).isPresent()) {
+                    redirectAttributes.addFlashAttribute("quantityErrorItemId", cartItemId);
+                }
+            } catch (IllegalArgumentException ex) {
+                redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+                if (cart.getItem(cartItemId).isPresent()) {
+                    redirectAttributes.addFlashAttribute("quantityErrorItemId", cartItemId);
+                }
+            } catch (ProductDiscontinuedException | ProductNotFoundException ex) {
                 redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
             }
             if (redirectAttributes.getFlashAttributes().containsKey("errorMessage")

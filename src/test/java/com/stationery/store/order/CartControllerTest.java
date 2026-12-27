@@ -53,7 +53,7 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
-
+import java.util.Set;
 @ExtendWith(MockitoExtension.class)
 class CartControllerTest {
 
@@ -321,6 +321,50 @@ class CartControllerTest {
                 .andExpect(flash().attributeExists("errorMessage"));
 
         verify(orderService, never()).checkout(any(), any(), any());
+        verify(cartService, never()).clear(any());
+    }
+    @Test
+    void viewCartDetails_flagsProductsDiscontinuedAfterBeingAddedToCart() throws Exception {
+        Product discontinuedPen = new Product("Bút cũ ngừng bán", Money.of(4_000, "VND"));
+        ProductDetails activeDetails = new ProductDetails(pen.getId(), "Thiên Long", "cây");
+        ProductDetails discontinuedDetails = new ProductDetails(discontinuedPen.getId(), "Thiên Long", "cây");
+        discontinuedDetails.discontinue();
+
+        Cart cart = new Cart();
+        cart.addOrUpdateItem(pen, Quantity.of(1));
+        cart.addOrUpdateItem(discontinuedPen, Quantity.of(2));
+
+        when(productService.search("")).thenReturn(List.of(
+                new ProductView(pen, activeDetails),
+                new ProductView(discontinuedPen, discontinuedDetails)));
+        when(cartService.calculateTotal(cart)).thenReturn(Money.of(13_000, "VND"));
+        when(orderService.getAvailablePaymentStrategies()).thenReturn(List.of(new CashPaymentStrategy()));
+
+        mockMvc.perform(get("/cart/view").sessionAttr("cart", cart))
+                .andExpect(status().isOk())
+                .andExpect(view().name("order/cart-detail"))
+                .andExpect(model().attribute("hasDiscontinuedItems", true))
+                .andExpect(model().attribute("discontinuedProductIds", Set.of(discontinuedPen.getId().toString())));
+    }
+
+    @Test
+    void checkout_rejectsDirectSubmissionWhenProductIsDiscontinuedWithoutClearingCart() throws Exception {
+        Cart cart = new Cart();
+        cart.addOrUpdateItem(pen, Quantity.of(1));
+        CartCheckoutState state = new CartCheckoutState();
+
+        when(orderService.checkout(cart, staffUser, CashPaymentStrategy.CODE))
+                .thenThrow(new ProductDiscontinuedException(pen.getId(), pen.getName()));
+
+        mockMvc.perform(post("/cart/checkout")
+                        .sessionAttr("cart", cart)
+                        .sessionAttr("cartCheckoutState", state)
+                        .param("paymentMethodCode", CashPaymentStrategy.CODE)
+                        .param("checkoutToken", state.getCurrentToken()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/cart/view"))
+                .andExpect(flash().attributeExists("errorMessage"));
+
         verify(cartService, never()).clear(any());
     }
 
