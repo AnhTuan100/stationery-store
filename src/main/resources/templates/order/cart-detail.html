@@ -14,11 +14,14 @@
     </div>
 
     <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
-    <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+    <div class="notice notice-error" role="alert" th:if="${errorMessage != null and quantityErrorItemId == null}" th:text="${errorMessage}"></div>
 
-    <div class="sales-layout">
+    <div id="cart-panel" class="sales-layout">
         <section class="sales-sheet" aria-labelledby="cart-title">
-            <div class="sales-sheet-header"><h2 id="cart-title">Sản phẩm trong giỏ</h2></div>
+            <div class="sales-sheet-header ledger-section-heading">
+                <h2 id="cart-title">Sản phẩm trong giỏ</h2>
+                <span id="cart-update-status" class="muted" role="status" aria-live="polite"></span>
+            </div>
             <div class="sales-empty" th:if="${#lists.isEmpty(cartItems)}">
                 <p>Giỏ hàng đang trống.</p>
                 <a th:href="@{/cart}">Chọn sản phẩm</a>
@@ -34,10 +37,19 @@
                         <strong th:text="${#numbers.formatDecimal(item.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</strong>
                     </div>
                     <div class="sales-item-actions">
-                        <form class="sales-quantity" th:action="@{/cart/items/{id}/update(id=${item.id})}" method="post">
-                            <input type="number" name="quantity" min="1" step="1"
-                                   th:value="${item.quantity.amount.longValue()}" required th:attr="aria-label=|Số lượng: ${item.product.name}|">
-                            <button type="submit" class="button button-small">Cập nhật</button>
+                        <form class="cart-quantity-form" th:action="@{/cart/items/{id}/update(id=${item.id})}"
+                              method="post" novalidate>
+                            <div class="sales-quantity">
+                                <input type="number" name="quantity" min="1" step="1"
+                                       th:value="${item.quantity.amount.longValue()}" required
+                                       th:attr="aria-label=|Số lượng: ${item.product.name}|,
+                                                data-saved-quantity=${item.quantity.amount.longValue()},
+                                                aria-describedby=|quantity-error-${item.id}|,
+                                                aria-invalid=${quantityErrorItemId == item.id}">
+                                <noscript><button type="submit" class="button button-small">Cập nhật</button></noscript>
+                            </div>
+                            <p class="field-error" role="alert" th:id="|quantity-error-${item.id}|"
+                               th:text="${quantityErrorItemId == item.id ? errorMessage : ''}"></p>
                         </form>
                         <form th:action="@{/cart/items/{id}/remove(id=${item.id})}" method="post">
                             <button type="submit" class="button button-small button-danger"
@@ -67,5 +79,6 @@
     </div>
 </main>
 <footer th:replace="~{fragments/store :: footer}"></footer>
+<script th:src="@{/js/cart-quantity.js}" defer></script>
 </body>
 </html>

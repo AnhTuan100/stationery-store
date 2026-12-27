@@ -151,6 +151,9 @@ public class CartController {
         } catch (ProductDiscontinuedException | ProductNotFoundException | IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
+        if (redirectAttributes.getFlashAttributes().containsKey("errorMessage") && cart.getItem(cartItemId).isPresent()) {
+            redirectAttributes.addFlashAttribute("quantityErrorItemId", cartItemId);
+        }
         return "redirect:/cart/view";
     }
 
