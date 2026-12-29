@@ -16,7 +16,7 @@
         const timeout = setTimeout(() => abort.abort(), 15000);
         try {
             const response = await fetch(control.dataset.url, {
-                cache: 'no-store', signal: abort.signal, headers: { Accept: 'text/html' }
+                cache: 'no-store', signal: abort.signal, headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' }
             });
             if (new URL(response.url).pathname.endsWith('/login')) {
                 window.location.assign(response.url);
