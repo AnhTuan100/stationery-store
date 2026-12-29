@@ -1,0 +1,44 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 17
+skinparam monochrome true
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam roundcorner 0
+hide empty members
+
+top to bottom direction
+class CartService {
+ addItem(...)
+ updateItemQuantity(...)
+ calculateTotal(cart)
+}
+class DashboardService {
+ overviewFor(user): DashboardView
+}
+class RevenueService {
+ byDay(month): RevenueReport
+ byMonth(year): RevenueReport
+}
+class StockAlertService {
+ current(): StockAlertView
+ from(items, products): StockAlertView
+}
+class ProductService
+class InventoryService
+interface OrderHistoryRepository
+interface OrderManagement <<Salespoint>>
+interface UniqueInventory <<Salespoint>>
+CartService --> ProductService
+CartService --> InventoryService
+DashboardService --> OrderHistoryRepository
+DashboardService --> ProductService
+DashboardService --> InventoryService
+DashboardService --> StockAlertService
+RevenueService --> OrderManagement
+StockAlertService --> UniqueInventory
+StockAlertService --> ProductService
+
+@enduml

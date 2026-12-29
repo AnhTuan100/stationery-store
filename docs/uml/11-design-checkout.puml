@@ -1,0 +1,39 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 17
+skinparam monochrome true
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam roundcorner 0
+hide empty members
+
+hide footbox
+actor Staff
+participant CartController as C
+participant OrderService as S
+participant SimulatedPaymentStrategy as Pay
+participant "OrderManagement\n(Salespoint)" as O
+participant InventoryService as Check
+participant "Inventory\n(Salespoint)" as I
+Staff -> C : Confirm sale with checkout token
+C -> C : Check role and repeated submission
+group Checkout transaction
+ C -> S : checkout(cart, cashier, paymentCode)
+ S -> S : Lock; recheck products and prices
+ S -> O : save(order)
+ S -> Pay : processPayment(total)
+ S -> O : payOrder(order)
+ S -> Check : lockAndVerifyOrderStock(order)
+ Check -> I : Check aggregate required quantities
+ S -> O : completeOrder(order)
+ O -> I : Verify and deduct stock (event)
+ S --> C : Completed order
+end
+C --> Staff : Redirect to order detail
+note over S,I
+Lỗi thì hoàn tác đơn và tồn.
+end note
+
+@enduml

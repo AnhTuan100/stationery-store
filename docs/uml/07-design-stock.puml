@@ -1,0 +1,58 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 17
+skinparam monochrome true
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam roundcorner 0
+hide empty members
+
+top to bottom direction
+class ProductService {
+ create(form)
+ update(id, form)
+ discontinue(id)
+ reactivate(id)
+}
+class InventoryService {
+ importStock(...)
+ findImportHistoryByProduct(id)
+ lockAndVerifyOrderStock(order)
+}
+class StockImportState {
+ issueToken()
+ submit(...)
+}
+class ProductDetails {
+ brand: String
+ unit: String
+ active: boolean
+}
+class StockImportRecord {
+ quantityAdded: long
+ stockBefore: long
+ stockAfter: long
+ importedBy: String
+ importedAt: LocalDateTime
+}
+interface Catalog <<Salespoint>>
+interface UniqueInventory <<Salespoint>>
+interface StockImportRecordRepository
+interface ProductDetailsRepository
+interface ProductStockLock
+class JpaProductStockLock
+StockImportState ..> InventoryService : transactional callback
+ProductService --> Catalog
+ProductService --> UniqueInventory
+ProductService --> ProductDetailsRepository
+ProductDetailsRepository ..> ProductDetails
+InventoryService --> UniqueInventory
+InventoryService --> StockImportRecordRepository
+StockImportRecordRepository ..> StockImportRecord
+InventoryService --> ProductStockLock
+ProductService --> ProductStockLock
+ProductStockLock <|.. JpaProductStockLock
+
+@enduml

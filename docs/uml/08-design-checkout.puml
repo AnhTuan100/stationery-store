@@ -1,0 +1,45 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 17
+skinparam monochrome true
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam roundcorner 0
+hide empty members
+
+top to bottom direction
+class CartController {
+ checkout(...)
+}
+class CartCheckoutState {
+ issueToken()
+ submit(...)
+}
+class OrderService {
+ checkout(cart, cashier, paymentCode): Order
+ getOrderFor(id, user): Order
+}
+class PaymentStrategyRegistry {
+ resolve(code): SimulatedPaymentStrategy
+}
+interface SimulatedPaymentStrategy {
+ getCode(): String
+ createPaymentMethod(): PaymentMethod
+ processPayment(amount): boolean
+}
+class CashPaymentStrategy
+class BankTransferPaymentStrategy
+interface OrderManagement <<Salespoint>>
+class InventoryService
+CartController --> CartCheckoutState
+CartController --> OrderService
+OrderService --> OrderManagement
+OrderService --> InventoryService
+OrderService --> PaymentStrategyRegistry
+PaymentStrategyRegistry --> "1..*" SimulatedPaymentStrategy
+SimulatedPaymentStrategy <|.. CashPaymentStrategy
+SimulatedPaymentStrategy <|.. BankTransferPaymentStrategy
+
+@enduml

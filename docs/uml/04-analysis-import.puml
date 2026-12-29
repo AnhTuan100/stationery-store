@@ -1,0 +1,28 @@
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 17
+skinparam monochrome true
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam roundcorner 0
+hide empty members
+
+actor Manager
+boundary InventoryPage
+control StockImportProcess
+entity Stock
+entity StockReceipt
+Manager -> InventoryPage : Select product, quantity and note
+InventoryPage -> StockImportProcess : Submit receipt
+alt Valid new receipt
+ StockImportProcess -> Stock : Increase quantity
+ StockImportProcess -> StockReceipt : Record before/after and operator
+ StockImportProcess --> InventoryPage : Successful import
+else Invalid or previously submitted receipt
+ StockImportProcess --> InventoryPage : Error or previous result
+end
+InventoryPage --> Manager : Show result and current stock
+
+@enduml
