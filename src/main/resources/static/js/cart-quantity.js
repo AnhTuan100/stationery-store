@@ -2,6 +2,7 @@
     'use strict';
 
     let quantityUpdate;
+    let quantityRejected = false;
     let checkingOut = false;
     const invalidQuantity = 'Số lượng phải là số nguyên dương.';
 
@@ -13,15 +14,18 @@
     }
 
     async function updateQuantity(form) {
+        quantityRejected = false;
         const input = form.elements.quantity;
         const raw = input.value.trim();
         if (!/^[0-9]+$/.test(raw) || BigInt(raw) < 1n) {
             showError(form, invalidQuantity);
-            return;
+            quantityRejected = true;
+            return false;
         }
         if (BigInt(raw) > 9223372036854775807n) {
             showError(form, 'Số lượng vượt quá giới hạn cho phép.');
-            return;
+            quantityRejected = true;
+            return false;
         }
         input.removeAttribute('aria-invalid');
         form.querySelector('.field-error').textContent = '';
@@ -53,14 +57,15 @@
             }
             const status = panel.querySelector('#cart-update-status');
             const pageError = page.querySelector('.notice-error');
+            quantityRejected = Boolean(pageError || panel.querySelector('[aria-invalid="true"]'));
             if (pageError) {
                 status.setAttribute('role', 'alert');
                 status.className = 'field-error';
                 status.textContent = pageError.textContent;
-            } else if (!panel.querySelector('[aria-invalid="true"]')) {
+            } else if (!quantityRejected) {
                 status.textContent = 'Đã cập nhật giỏ hàng.';
             }
-            return !pageError;
+            return !quantityRejected;
         } catch {
             // A failed response may follow a successful write to the session cart.
             // Reload authoritative totals before allowing checkout again.
@@ -94,7 +99,9 @@
         if (checkingOut) return;
         checkingOut = true;
         const updated = await quantityUpdate;
-        if (updated === false || document.querySelector('#cart-panel [aria-invalid="true"], #cart-update-status[role="alert"]')) {
+        if (updated === false || quantityRejected) {
+            // The failed attempt leaves the saved quantities in place for the next confirmation.
+            quantityRejected = false;
             checkingOut = false;
             return;
         }

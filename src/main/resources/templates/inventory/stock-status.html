@@ -13,7 +13,11 @@
             <tbody>
                 <tr th:if="${#lists.isEmpty(inventoryItems)}"><td colspan="4" class="empty">Chưa có sản phẩm trong kho. Thêm sản phẩm vào danh mục để bắt đầu.</td></tr>
                 <tr th:each="item : ${inventoryItems}" th:attr="data-product-id=${item.product.id},data-quantity=${item.quantity.amount}">
-                    <th scope="row" th:text="${item.product.name}">Tên sản phẩm</th>
+                    <th scope="row">
+                        <span th:text="${item.product.name}">Tên sản phẩm</span>
+                        <span class="badge badge-out"
+                              th:if="${stockAlerts.isDiscontinued(item.product.id.toString())}">Ngừng bán</span>
+                    </th>
                     <td class="num" th:text="${#numbers.formatDecimal(item.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'"></td>
                     <td class="num" th:text="${#numbers.formatDecimal(item.quantity.amount, 0, 'POINT', 0, 'COMMA')}"></td>
                     <td><span class="badge" th:with="low=${stockAlerts.isLowStock(item.product.id.toString())}" th:classappend="${!item.quantity.positive ? 'badge-out' : (low ? 'badge-low' : 'ledger-badge-active')}" th:text="${!item.quantity.positive ? 'Hết hàng' : (low ? 'Sắp hết hàng' : 'Còn hàng')}"></span></td>

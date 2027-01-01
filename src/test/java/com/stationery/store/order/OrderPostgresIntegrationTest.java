@@ -13,6 +13,7 @@ import com.stationery.store.inventory.InsufficientStockException;
 import com.stationery.store.inventory.InventoryService;
 import com.stationery.store.product.ProductService;
 import com.stationery.store.product.ProductForm;
+import java.nio.charset.StandardCharsets;
 import java.sql.DriverManager;
 import java.util.List;
 import java.util.UUID;
@@ -550,6 +551,14 @@ class OrderPostgresIntegrationTest {
 
         String path = "/products/" + product.getId() + "/reactivate";
         var staff = login("STAFF");
+        var discontinuedRow = Pattern.compile("(?s)<tr[^>]*data-product-id=\""
+                + Pattern.quote(product.getId().toString())
+                + "\"[^>]*>(?:(?!</tr>).)*Ngừng bán(?:(?!</tr>).)*</tr>");
+        for (String inventoryPath : List.of("/inventory", "/inventory/status")) {
+            String inventoryPage = mvc.perform(get(inventoryPath).session(staff))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(discontinuedRow.matcher(inventoryPage).find()).as(inventoryPath).isTrue();
+        }
         var staffPage = mvc.perform(get("/products").session(staff)).andExpect(status().isOk()).andReturn();
         mvc.perform(post(path).session(staff).param("_csrf", csrf(staffPage)))
                 .andExpect(status().isForbidden());
@@ -560,6 +569,9 @@ class OrderPostgresIntegrationTest {
         mvc.perform(post(path).session(manager).param("_csrf", csrf(managerPage)))
                 .andExpect(status().is3xxRedirection());
         assertThat(productService.isAvailableForSale(product.getId())).isTrue();
+        String refreshedInventory = mvc.perform(get("/inventory/status").session(staff))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(discontinuedRow.matcher(refreshedInventory).find()).isFalse();
         assertThat(productService.get(product.getId()).product().getId()).isEqualTo(product.getId());
         assertThat(stockOf(product)).isEqualTo(2);
         assertThat(orderService.getOrderFor(order.getId(), cashier).getTotal()).isEqualTo(Money.of(5000, "VND"));
