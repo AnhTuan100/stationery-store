@@ -12,13 +12,10 @@
         </div>
         <div class="actions">
             <a th:href="@{/orders}" class="button">Lịch sử đơn hàng</a>
-            <a th:href="@{/cart/view}" class="button button-primary sales-cart-link"
+            <a th:href="@{/cart/view}" class="button button-primary sales-cart-link" data-open-cart
                th:text="|Giỏ hàng (${cartItemCount})|">Giỏ hàng (0)</a>
         </div>
     </div>
-
-    <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
-    <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
 
     <div class="sales-layout">
         <section class="sales-sheet" aria-labelledby="catalog-title"
@@ -86,7 +83,11 @@
                 <div><dt>Số lượng sản phẩm</dt><dd th:text="${cartItemCount}">0</dd></div>
                 <div class="sales-total"><dt>Tạm tính</dt><dd th:text="${#numbers.formatDecimal(cartTotal.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</dd></div>
             </dl>
-            <a class="button button-primary" th:href="@{/cart/view}">Xem giỏ hàng</a>
+            <a class="button button-primary" th:href="@{/cart/view}" data-open-cart>Xem giỏ hàng</a>
+            <div id="sales-cart-notices" aria-live="polite">
+                <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+                <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+            </div>
         </aside>
     </div>
 </main>
