@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/store :: head('Chi tiết đơn hàng')}"></head>
+<body class="sales-counter">
+<header th:replace="~{fragments/store :: header('orders')}"></header>
+<main id="main" class="page sales-page" tabindex="-1">
+    <div class="sales-heading">
+        <div>
+            <h1>Chi tiết đơn hàng</h1>
+            <p>Đối chiếu các mặt hàng và đơn giá tại thời điểm bán.</p>
+        </div>
+        <div class="actions">
+            <a class="button" th:href="@{/orders}">Lịch sử đơn hàng</a>
+            <a th:if="${canSell}" class="button button-primary" th:href="@{/cart}">Bán hàng mới</a>
+        </div>
+    </div>
+
+    <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+
+    <div class="sales-layout">
+        <section class="sales-sheet" aria-labelledby="order-lines-title">
+            <div class="sales-sheet-header"><h2 id="order-lines-title">Sản phẩm đã bán</h2></div>
+            <div class="table-scroll" tabindex="0" role="region" aria-labelledby="order-lines-title">
+                <table>
+                    <thead>
+                    <tr>
+                        <th scope="col">Sản phẩm</th>
+                        <th scope="col" class="num">Số lượng</th>
+                        <th scope="col" class="num">Đơn giá lúc bán</th>
+                        <th scope="col" class="num">Thành tiền</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="line : ${lines}">
+                        <td class="product-name" th:text="${line.productName}">Tên sản phẩm</td>
+                        <td class="num" th:text="${#numbers.formatDecimal(line.quantity, 0, 'POINT', 0, 'COMMA')}">1</td>
+                        <td class="num" th:text="${#numbers.formatDecimal(line.unitPrice.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</td>
+                        <td class="num" th:text="${#numbers.formatDecimal(line.lineTotal.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <aside class="sales-receipt" aria-labelledby="receipt-title">
+            <h2 id="receipt-title">Phiếu bán hàng</h2>
+            <dl class="sales-summary sales-order-meta">
+                <div><dt>Mã đơn hàng</dt><dd th:text="${order.id}">Mã đơn</dd></div>
+                <div><dt>Thời gian lập</dt><dd th:text="${order.dateCreated != null ? #temporals.format(order.dateCreated, 'dd/MM/yyyy HH:mm') : '—'}">—</dd></div>
+                <div><dt>Nhân viên</dt><dd th:text="${cashierName}">Nhân viên</dd></div>
+                <div><dt>Thanh toán</dt><dd th:text="${paymentLabel}">Tiền mặt</dd></div>
+                <div><dt>Trạng thái</dt><dd><span class="badge" th:text="${statusLabel}">Hoàn tất</span></dd></div>
+                <div class="sales-total"><dt>Tổng cộng</dt>
+                    <dd th:text="${#numbers.formatDecimal(order.total.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</dd></div>
+            </dl>
+        </aside>
+    </div>
+</main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
+</body>
+</html>

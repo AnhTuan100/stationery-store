@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body class="sales-counter">
+<div class="table-scroll" tabindex="0" role="region" aria-label="Các lần nhập hàng" th:fragment="records(rows)">
+    <table class="import-log-table">
+        <thead>
+        <tr>
+            <th scope="col">Lần nhập</th>
+            <th scope="col" class="num">Số lượng</th>
+            <th scope="col">Ghi chú</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:if="${#lists.isEmpty(rows)}">
+            <td colspan="3" class="empty">Chưa có lần nhập hàng nào phù hợp.</td>
+        </tr>
+        <tr th:each="record : ${rows}">
+            <th scope="row">
+                <span th:text="${record.productName}"></span>
+                <span class="ledger-meta" th:text="${#temporals.format(record.importedAt, 'dd/MM/yyyy HH:mm')}"></span>
+                <span class="ledger-meta" th:text="|Người nhập: ${record.importedBy}|"></span>
+            </th>
+            <td class="num">
+                <strong th:text="|+${#numbers.formatDecimal(record.quantityAdded, 0, 'POINT', 0, 'COMMA')}|"></strong>
+                <span class="ledger-meta"
+                      th:text="|Tồn: ${#numbers.formatDecimal(record.stockBefore, 0, 'POINT', 0, 'COMMA')} → ${#numbers.formatDecimal(record.stockAfter, 0, 'POINT', 0, 'COMMA')}|"></span>
+            </td>
+            <td class="import-note" th:text="${record.note == null || record.note.isBlank() ? '—' : record.note}"></td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

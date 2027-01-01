@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/store :: head(${formTitle})}"></head>
+<body class="sales-counter">
+<header th:replace="~{fragments/store :: header('products')}"></header>
+<main id="main" class="page sales-page form-page" tabindex="-1">
+    <div class="sales-heading">
+        <div>
+            <h1 th:text="${formTitle}">Thông tin sản phẩm</h1>
+            <p>Giá bán là số nguyên dương, tính bằng đồng Việt Nam.</p>
+        </div>
+    </div>
+    <section class="sales-sheet product-form-sheet" aria-label="Thông tin sản phẩm">
+        <form th:action="@{${formAction}}" th:object="${productForm}" method="post" novalidate>
+            <input th:if="${creationToken != null}" type="hidden" name="creationToken" th:value="${creationToken}">
+            <p class="notice notice-error" role="alert" th:if="${creationError}" th:text="${creationError}"></p>
+            <p class="notice notice-error" role="alert" th:if="${#fields.hasAnyErrors()}">
+                Vui lòng kiểm tra các trường được đánh dấu bên dưới.
+            </p>
+            <div class="form-grid form-two-col">
+                <div class="field field-wide">
+                    <label for="name">Tên sản phẩm</label>
+                    <input id="name" type="text" th:field="*{name}" maxlength="150" placeholder="Ví dụ: Bút bi Thiên Long TL-027" required aria-describedby="name-error" th:attr="aria-invalid=${#fields.hasErrors('name')}">
+                    <p class="field-error" id="name-error" th:text="${#fields.hasErrors('name') ? #fields.errors('name')[0] : ''}"></p>
+                </div>
+                <div class="field">
+                    <label for="price">Giá bán (₫)</label>
+                    <input id="price" type="text" inputmode="numeric" th:field="*{price}" placeholder="Ví dụ: 5000" required aria-describedby="price-error" th:attr="aria-invalid=${#fields.hasErrors('price')}">
+                    <p class="field-error" id="price-error" th:text="${#fields.hasErrors('price') ? #fields.errors('price')[0] : ''}"></p>
+                </div>
+                <div class="field">
+                    <label for="unit">Đơn vị tính</label>
+                    <input id="unit" type="text" th:field="*{unit}" maxlength="40" placeholder="Ví dụ: Cây, quyển, ram" required aria-describedby="unit-error" th:attr="aria-invalid=${#fields.hasErrors('unit')}">
+                    <p class="field-error" id="unit-error" th:text="${#fields.hasErrors('unit') ? #fields.errors('unit')[0] : ''}"></p>
+                </div>
+                <div class="field">
+                    <label for="category">Danh mục</label>
+                    <input id="category" type="text" th:field="*{category}" maxlength="80" placeholder="Ví dụ: Bút viết" required aria-describedby="category-error" th:attr="aria-invalid=${#fields.hasErrors('category')}">
+                    <p class="field-error" id="category-error" th:text="${#fields.hasErrors('category') ? #fields.errors('category')[0] : ''}"></p>
+                </div>
+                <div class="field">
+                    <label for="brand">Thương hiệu</label>
+                    <input id="brand" type="text" th:field="*{brand}" maxlength="80" placeholder="Ví dụ: Thiên Long" required aria-describedby="brand-error" th:attr="aria-invalid=${#fields.hasErrors('brand')}">
+                    <p class="field-error" id="brand-error" th:text="${#fields.hasErrors('brand') ? #fields.errors('brand')[0] : ''}"></p>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button class="button button-primary" type="submit">Lưu sản phẩm</button>
+                <a class="button" th:href="@{/products}">Hủy</a>
+            </div>
+        </form>
+    </section>
+</main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/store :: head('Danh mục sản phẩm')}"></head>
+<body class="sales-counter">
+<header th:replace="~{fragments/store :: header('products')}"></header>
+<main id="main" class="page sales-page" tabindex="-1">
+    <div class="sales-heading">
+        <div>
+            <h1>Danh mục sản phẩm</h1>
+            <p>Tra cứu thông tin, giá bán và trạng thái kinh doanh.</p>
+        </div>
+        <a class="button button-primary" th:if="${canManage}" th:href="@{/products/new}">Thêm sản phẩm</a>
+    </div>
+    <p class="notice notice-success" role="status" th:if="${message}" th:text="${message}"></p>
+
+    <section class="sales-sheet store-ledger catalog-ledger" aria-labelledby="products-title">
+        <div class="sales-sheet-header">
+            <h2 id="products-title">Sản phẩm</h2>
+            <form class="sales-search store-ledger-search" th:action="@{/products}" method="get" role="search" data-live-search="product-results">
+                <label for="q">Tên hoặc mã sản phẩm</label>
+                <div class="sales-search-controls">
+                    <input type="search" id="q" name="q" th:value="${query}" placeholder="Ví dụ: bút bi" autocomplete="off" aria-controls="product-results">
+                    <button class="button button-primary" type="submit">Tìm kiếm</button>
+                </div>
+                <a data-search-clear th:hidden="${query == ''}" th:href="@{/products}">Xóa tìm kiếm</a>
+                <span class="search-status muted" role="status" aria-live="polite"></span>
+            </form>
+        </div>
+        <div id="product-results">
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="products-title">
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">Sản phẩm</th>
+                    <th scope="col">Giá bán và trạng thái</th>
+                    <th scope="col" th:if="${canManage}">Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(products)}">
+                    <td th:colspan="${canManage ? 3 : 2}" class="empty">Không tìm thấy sản phẩm. Hãy thử tên hoặc mã khác.</td>
+                </tr>
+                <tr th:each="entry : ${products}">
+                    <th scope="row">
+                        <a th:href="@{/products/{id}(id=${entry.product.id})}" th:text="${entry.product.name}">Tên sản phẩm</a>
+                        <span class="ledger-meta" th:title="${entry.product.id}"
+                              th:text="|Mã: ${#strings.substring(entry.product.id.toString(), 0, 8)}|">Mã sản phẩm</span>
+                        <span class="ledger-meta" th:text="${entry.product.categories.stream().findFirst().orElse('—')}">Danh mục</span>
+                        <span class="ledger-meta" th:text="|Hãng: ${entry.details.brand}|">Thương hiệu</span>
+                    </th>
+                    <td class="catalog-price">
+                        <strong th:text="${#numbers.formatDecimal(entry.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</strong>
+                        <span class="ledger-meta" th:text="|/ ${entry.details.unit}|"></span>
+                        <span class="badge"
+                              th:classappend="${!entry.details.active ? 'badge-out' : 'ledger-badge-active'}"
+                              th:text="${!entry.details.active ? 'Ngừng bán' : 'Đang bán'}">Đang bán</span>
+                    </td>
+                    <td th:if="${canManage}">
+                        <div class="actions catalog-actions">
+                            <a class="button button-small" th:href="@{/products/{id}/edit(id=${entry.product.id})}"
+                               th:attr="aria-label=|Sửa ${entry.product.name}|">Sửa</a>
+                            <a class="button button-small button-danger" th:if="${entry.details.active}"
+                               th:href="@{/products/{id}/discontinue(id=${entry.product.id})}"
+                               th:attr="aria-label=|Ngừng bán ${entry.product.name}|">Ngừng bán</a>
+                            <form th:unless="${entry.details.active}"
+                                  th:action="@{/products/{id}/reactivate(id=${entry.product.id})}" method="post">
+                                <button class="button button-small" type="submit">Mở bán lại</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    <nav class="actions ledger-pagination" aria-label="Phân trang sản phẩm" th:if="${productPage.hasPrevious() or productPage.hasNext()}">
+        <a class="button" th:if="${productPage.hasPrevious()}"
+           th:href="@{/products(q=${query},page=${productPage.number - 1})}">Trang trước</a>
+        <span th:text="|Trang ${productPage.number + 1}|">Trang 1</span>
+        <a class="button" th:if="${productPage.hasNext()}"
+           th:href="@{/products(q=${query},page=${productPage.number + 1})}">Trang sau</a>
+    </nav>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
+<script th:src="@{/js/live-search.js}" defer></script>
+</body>
+</html>

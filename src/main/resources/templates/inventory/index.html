@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/store :: head('Tồn kho & nhập hàng')}"></head>
+<body class="sales-counter">
+<header th:replace="~{fragments/store :: header('inventory')}"></header>
+<main id="main" class="page sales-page" tabindex="-1">
+    <div class="sales-heading">
+        <div>
+            <h1>Kho hàng</h1>
+            <p>Kiểm tra tồn kho và theo dõi các lần nhập hàng.</p>
+        </div>
+        <div class="actions">
+            <a class="button" th:href="@{/inventory/alerts}">Cảnh báo tồn kho</a>
+            <a class="button" th:href="@{/inventory/history}">Lịch sử nhập hàng</a>
+        </div>
+    </div>
+    <div class="actions" data-inventory-live th:attr="data-url=@{/inventory/status}" data-targets="stock-summary,stock-table">
+        <span class="muted" role="status" aria-live="polite">Tự cập nhật tồn kho mỗi 5 giây.</span>
+        <button type="button" class="button button-small" data-stock-refresh>Làm mới tồn kho</button>
+    </div>
+    <dl th:replace="~{inventory/stock-status :: summary}"></dl>
+    <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+    <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+    <section class="sales-sheet store-ledger ledger-import" th:if="${canImportStock}" aria-labelledby="import-title">
+        <div class="sales-sheet-header"><h2 id="import-title">Nhập hàng</h2></div>
+        <form th:action="@{/inventory/import}" th:object="${importForm}" method="post" data-stock-import-form novalidate>
+            <input type="hidden" th:field="*{requestToken}">
+            <div class="form-grid ledger-import-fields">
+                <div class="field">
+                    <label for="productId">Sản phẩm</label>
+                    <select id="productId" th:field="*{productId}" required aria-describedby="productId-error" th:attr="aria-invalid=${#fields.hasErrors('productId')}">
+                        <option value="">Chọn sản phẩm</option>
+                        <option th:each="product : ${products}" th:value="${product.id}" th:text="${product.name}"></option>
+                    </select>
+                    <p class="field-error" id="productId-error" th:text="${#fields.hasErrors('productId') ? #fields.errors('productId')[0] : ''}"></p>
+                </div>
+                <div class="field">
+                    <label for="quantity">Số lượng nhập</label>
+                    <input id="quantity" type="text" inputmode="numeric" th:field="*{quantity}" placeholder="Ví dụ: 50" required aria-describedby="quantity-error" th:attr="aria-invalid=${#fields.hasErrors('quantity')}">
+                    <p class="field-error" id="quantity-error" th:text="${#fields.hasErrors('quantity') ? #fields.errors('quantity')[0] : ''}"></p>
+                </div>
+                <div class="field">
+                    <label for="note">Ghi chú <span class="optional">(không bắt buộc)</span></label>
+                    <input id="note" type="text" maxlength="500" th:field="*{note}" placeholder="Ví dụ: Nhập bổ sung hàng tháng 12" aria-describedby="note-error" th:attr="aria-invalid=${#fields.hasErrors('note')}">
+                    <p class="field-error" id="note-error" th:text="${#fields.hasErrors('note') ? #fields.errors('note')[0] : ''}"></p>
+                </div>
+                <div class="field-action"><button type="submit" class="button button-primary">Ghi nhận nhập kho</button></div>
+            </div>
+            <p class="sales-empty" role="status" aria-live="polite" data-stock-import-status hidden></p>
+        </form>
+    </section>
+    <section th:replace="~{inventory/stock-status :: table}"></section>
+    <section class="sales-sheet store-ledger" aria-labelledby="history-title">
+        <div class="sales-sheet-header ledger-section-heading"><h2 id="history-title">Nhập hàng gần đây</h2><a class="text-link" th:href="@{/inventory/history}">Xem tất cả</a></div>
+        <div th:replace="~{fragments/import-records :: records(${recentImports})}"></div>
+    </section>
+</main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
+<script th:src="@{/js/inventory-live.js}" defer></script>
+<script th:src="@{/js/stock-import.js}" defer></script>
+</body>
+</html>

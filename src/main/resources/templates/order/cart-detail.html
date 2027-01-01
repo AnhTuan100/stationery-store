@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/store :: head('Giỏ hàng & thanh toán')}"></head>
+<body class="sales-counter">
+<header th:replace="~{fragments/store :: header('cart')}"></header>
+<main id="main" class="page sales-page" tabindex="-1">
+    <div class="sales-heading">
+        <div>
+            <div class="sales-step">Bước 2 / 2</div>
+            <h1>Kiểm tra và thanh toán</h1>
+            <p>Kiểm tra số lượng và chọn phương thức thanh toán mô phỏng.</p>
+        </div>
+        <a th:href="@{/cart}" class="button">Tiếp tục chọn sản phẩm</a>
+    </div>
+
+    <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+    <div class="notice notice-error" role="alert" th:if="${errorMessage != null and quantityErrorItemId == null}" th:text="${errorMessage}"></div>
+
+    <div id="cart-panel" class="sales-layout">
+        <section class="sales-sheet" aria-labelledby="cart-title">
+            <div class="sales-sheet-header ledger-section-heading">
+                <h2 id="cart-title">Sản phẩm trong giỏ</h2>
+                <span id="cart-update-status" class="muted" role="status" aria-live="polite"></span>
+            </div>
+            <div class="sales-empty" th:if="${#lists.isEmpty(cartItems)}">
+                <p>Giỏ hàng đang trống.</p>
+                <a th:href="@{/cart}">Chọn sản phẩm</a>
+            </div>
+            <ul class="sales-list" th:unless="${#lists.isEmpty(cartItems)}">
+                <li class="sales-product" th:each="item : ${cartItems}"
+                    th:with="discontinued=${discontinuedProductIds != null and discontinuedProductIds.contains(item.product.id.toString())}">
+                    <div class="sales-product-name">
+                        <h3 th:text="${item.product.name}">Tên sản phẩm</h3>
+                        <p th:text="'Đơn giá: ' + ${#numbers.formatDecimal(item.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">Đơn giá</p>
+                        <div th:if="${discontinued}">
+                            <span class="badge badge-out">Đã ngừng kinh doanh</span>
+                        </div>
+                    </div>
+                    <div class="sales-product-price">
+                        <span>Thành tiền</span>
+                        <strong th:text="${#numbers.formatDecimal(item.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</strong>
+                    </div>
+                    <div class="sales-item-actions">
+                        <form class="cart-quantity-form" th:if="${!discontinued}"
+                              th:action="@{/cart/items/{id}/update(id=${item.id})}"
+                              method="post" novalidate>
+                            <div class="sales-quantity">
+                                <input type="number" name="quantity" min="1" step="1"
+                                       th:value="${item.quantity.amount.longValue()}" required
+                                       th:attr="aria-label=|Số lượng: ${item.product.name}|,
+                                                data-saved-quantity=${item.quantity.amount.longValue()},
+                                                aria-describedby=|quantity-error-${item.id}|,
+                                                aria-invalid=${quantityErrorItemId == item.id}">
+                                <noscript><button type="submit" class="button button-small">Cập nhật</button></noscript>
+                            </div>
+                            <p class="field-error" role="alert" th:id="|quantity-error-${item.id}|"
+                               th:text="${quantityErrorItemId == item.id ? errorMessage : ''}"></p>
+                        </form>
+                        <form th:action="@{/cart/items/{id}/remove(id=${item.id})}" method="post">
+                            <button type="submit" class="button button-small button-danger"
+                                    th:attr="aria-label=|Xóa ${item.product.name} khỏi giỏ|">Xóa</button>
+                        </form>
+                    </div>
+                </li>
+            </ul>
+        </section>
+        <aside class="sales-receipt" aria-labelledby="payment-title">
+            <h2 id="payment-title">Thanh toán</h2>
+            <dl class="sales-summary">
+                <div><dt>Số lượng sản phẩm</dt><dd th:text="${cartItemCount}">0</dd></div>
+                <div class="sales-total"><dt>Tổng cộng</dt><dd th:text="${#numbers.formatDecimal(cartTotal.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</dd></div>
+            </dl>
+            <form class="sales-payment" th:if="${!#lists.isEmpty(cartItems)}" th:action="@{/cart/checkout}" method="post">
+                <input type="hidden" name="checkoutToken" th:value="${checkoutToken}">
+                <div class="field">
+                    <label for="paymentMethodCode">Phương thức (mô phỏng)</label>
+                    <select id="paymentMethodCode" name="paymentMethodCode" required>
+                        <option th:each="strategy : ${paymentStrategies}" th:value="${strategy.code}"
+                                th:text="${strategy.displayName}">Tiền mặt</option>
+                    </select>
+                </div>
+                <p class="field-error" role="alert" th:if="${hasDiscontinuedItems}">
+                    Giỏ hàng có sản phẩm đã ngừng kinh doanh. Vui lòng xóa khỏi giỏ trước khi xác nhận bán hàng.
+                </p>
+                <button type="submit" class="button button-primary" th:disabled="${hasDiscontinuedItems}">Xác nhận bán hàng</button>
+            </form>
+        </aside>
+    </div>
+</main>
+<footer th:replace="~{fragments/store :: footer}"></footer>
+<script th:src="@{/js/cart-quantity.js}" defer></script>
+</body>
+</html>
