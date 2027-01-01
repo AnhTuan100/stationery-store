@@ -12,8 +12,10 @@ public interface ProductSearchRepository extends Repository<Product, ProductIden
 
     @Query("""
             select p from Product p
-            where lower(p.name) like :pattern escape '!'
+            where cast(sql('replace(regexp_replace(normalize(lower(?), NFD), ?, ?, ?), ?, ?)',
+                       p.name, :accentMarks, '', 'g', 'đ', 'd') as String) like :pattern escape '!'
                or lower(p.id.productId) like :pattern escape '!'
             """)
-    Slice<Product> search(@Param("pattern") String pattern, Pageable pageable);
+    Slice<Product> search(@Param("pattern") String pattern, @Param("accentMarks") String accentMarks,
+            Pageable pageable);
 }

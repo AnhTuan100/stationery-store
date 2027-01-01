@@ -2,9 +2,11 @@ package com.stationery.store.product;
 
 import com.stationery.store.inventory.ProductStockLock;
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.javamoney.moneta.Money;
 import org.salespointframework.catalog.Catalog;
@@ -23,6 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ProductService {
 
+    private static final String ACCENT_MARKS = "[\u0300-\u036f]";
+    private static final Pattern ACCENTS = Pattern.compile(ACCENT_MARKS);
+
     private final ProductStockLock productStockLock;
     private final Catalog<Product> catalog;
     private final ProductSearchRepository searchRepository;
@@ -40,21 +45,26 @@ public class ProductService {
     }
 
     public List<ProductView> search(String query) {
-        String term = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+        String term = query == null ? "" : foldName(query.strip());
         var matching = catalog.findAll().stream()
                 .filter(product -> term.isEmpty()
-                        || product.getName().toLowerCase(Locale.ROOT).contains(term)
+                        || foldName(product.getName()).contains(term)
                         || product.getId().toString().toLowerCase(Locale.ROOT).contains(term))
                 .toList();
         return productViews(matching);
     }
 
     public Slice<ProductView> searchPage(String query, int page) {
-        String term = (query == null ? "" : query.strip()).toLowerCase(Locale.ROOT)
+        String term = (query == null ? "" : foldName(query.strip()))
                 .replace("!", "!!").replace("%", "!%").replace("_", "!_");
-        var matches = searchRepository.search("%" + term + "%",
+        var matches = searchRepository.search("%" + term + "%", ACCENT_MARKS,
                 PageRequest.of(page, 20, Sort.by("name", "id")));
         return new SliceImpl<>(productViews(matches.getContent()), matches.getPageable(), matches.hasNext());
+    }
+
+    private static String foldName(String name) {
+        String decomposed = Normalizer.normalize(name.toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
+        return ACCENTS.matcher(decomposed).replaceAll("").replace('đ', 'd');
     }
 
     private List<ProductView> productViews(List<Product> matching) {

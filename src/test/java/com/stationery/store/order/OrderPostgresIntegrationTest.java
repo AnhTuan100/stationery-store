@@ -411,6 +411,20 @@ class OrderPostgresIntegrationTest {
     }
 
     @Test
+    void productSearchMatchesVietnameseNamesWithOrWithoutAccents() {
+        String suffix = UUID.randomUUID().toString();
+        var product = transaction().execute(status ->
+                catalog.save(new Product("Bút đỏ Ống " + suffix, Money.of(5_000, "VND"))));
+        String query = "  BUT DO ONG " + suffix + "  ";
+
+        assertThat(productService.search(query)).singleElement().satisfies(view ->
+                assertThat(view.product().getId()).isEqualTo(product.getId()));
+        assertThat(productService.searchPage(query, 0).getContent()).singleElement().satisfies(view ->
+                assertThat(view.product().getId()).isEqualTo(product.getId()));
+        assertThat(productService.searchPage("Bút đỏ Ống " + suffix, 0).getContent()).hasSize(1);
+    }
+
+    @Test
     void roleBasedOrderHistory_enforcesOwnershipForStaffAndAllowsManagerToViewAll() {
         Product pen = createProduct(10, 5_000);
         UserAccount staffA = createUser("STAFF");
