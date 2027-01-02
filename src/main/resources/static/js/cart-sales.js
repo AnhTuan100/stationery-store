@@ -7,6 +7,8 @@
     const REFRESH_INTERVAL_MS = 5000;
     const MIN_REFRESH_GAP_MS = 1500;
     const REQUEST_TIMEOUT_MS = 15000;
+    let addingToCart = false;
+    let requestedCartUrl;
 
     function validateRawQuantity(raw) {
         if (!/^[0-9]+$/.test(raw)) {
@@ -54,12 +56,13 @@
     document.addEventListener('submit', event => {
         const form = event.target.closest('.cart-add-form');
         if (!form) return;
+        event.preventDefault();
+        if (addingToCart) return;
 
         const input = form.elements.quantity;
         const raw = input.value.trim();
         const error = validateRawQuantity(raw);
         if (error !== null) {
-            event.preventDefault();
             showQuantityError(form, error);
             return;
         }
@@ -70,7 +73,54 @@
         if (errorBox) {
             errorBox.textContent = '';
         }
+        addToCart(form);
     });
+
+    document.addEventListener('click', event => {
+        const link = event.target.closest('[data-open-cart]');
+        if (!addingToCart || !link || event.button !== 0
+                || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        requestedCartUrl = link.href;
+    });
+
+    async function addToCart(form) {
+        const notices = document.querySelector('#sales-cart-notices');
+        const button = form.querySelector('button[type="submit"]');
+        const body = new URLSearchParams(new FormData(form));
+        addingToCart = true;
+        button.disabled = true;
+        notices.textContent = 'Đang thêm sản phẩm vào giỏ…';
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST', body, credentials: 'same-origin',
+                headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+            });
+            if (new URL(response.url).pathname.endsWith('/login')) {
+                window.location.assign(response.url);
+                return;
+            }
+            if (!response.ok) throw new Error('Cannot add to cart');
+            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const updatedNotices = page.querySelector('#sales-cart-notices');
+            const updatedSummary = page.querySelector('.sales-receipt .sales-summary');
+            const updatedCartLink = page.querySelector('.sales-cart-link');
+            if (!updatedNotices || !updatedSummary || !updatedCartLink) throw new Error('Missing cart summary');
+            notices.replaceChildren(...updatedNotices.childNodes);
+            document.querySelector('.sales-receipt .sales-summary').replaceWith(updatedSummary);
+            document.querySelector('.sales-cart-link').textContent = updatedCartLink.textContent;
+            if (requestedCartUrl && notices.querySelector('.notice-success')) {
+                window.location.assign(requestedCartUrl);
+            }
+        } catch {
+            // The server may have saved the item before the response failed.
+            window.location.reload();
+        } finally {
+            addingToCart = false;
+            requestedCartUrl = undefined;
+            button.disabled = form.hidden;
+        }
+    }
 
     // Live sales-product synchronization using server-rendered fragment and in-place DOM patching.
     const sheet = document.querySelector('[data-products-url]');

@@ -48,6 +48,8 @@ public class StockAlertService {
                 .sorted(Comparator.comparingLong(StockAlertView.Item::quantity)
                         .thenComparing(StockAlertView.Item::name))
                 .toList();
-        return new StockAlertView(threshold.getAmount().longValueExact(), alerts);
+        var discontinuedIds = productViews.stream().filter(view -> !view.details().isActive())
+                .map(view -> view.product().getId().toString()).collect(Collectors.toUnmodifiableSet());
+        return new StockAlertView(threshold.getAmount().longValueExact(), alerts, discontinuedIds);
     }
 }
