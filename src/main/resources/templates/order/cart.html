@@ -54,9 +54,9 @@
                             <strong th:text="${#numbers.formatDecimal(entry.product.price.number, 0, 'POINT', 0, 'COMMA')} + ' ₫'">0 ₫</strong>
                             <span th:if="${entry.details != null}" th:text="|/ ${entry.details.unit}|"></span>
                             <div>
-                            <span class="badge" data-stock-badge
-                                  th:classappend="${stock > 0 ? '' : 'badge-out'}"
-                                  th:text="${stock > 0 ? 'Còn ' + stock : 'Hết hàng'}">Còn 1</span>
+        <span class="badge"
+              th:classappend="${stock > 0 ? '' : 'badge-out'}"
+              th:text="${stock > 0 ? 'Còn ' + stock : 'Hết hàng'}">Còn 1</span>
                             </div>
                         </div>
                         <form class="cart-add-form" data-add-form th:hidden="${stock <= 0}"
