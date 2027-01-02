@@ -115,10 +115,6 @@
             `Chưa tải được dữ liệu bán hàng mới${suffix}. Tồn kho và giá đang hiển thị có thể đã cũ; vui lòng bấm Làm mới tồn để thử lại.`;
     }
     /**
-     * Updates stock badge and add-to-cart form availability on an existing row
-     * without replacing the DOM node or losing the staff member's draft quantity input.
-     */
-    /**
      * Synchronizes displayed product metadata (name, brand, price, unit), stock badge,
      * and form availability on an existing row without replacing the form or losing draft input.
      */
